@@ -477,17 +477,23 @@ function globe3d(host, dests) {
 
 /* ================= temas ================= */
 const THEMES = [
-  { id: 'medianoche', name: 'Medianoche', c: ['#070F22', '#13234A', '#FF7A1A', '#4FC3F7', '#2BD49A'] },
-  { id: 'aurora', name: 'Aurora boreal', c: ['#03141A', '#0C3840', '#14E3B4', '#5AC8FA', '#A3E635'] },
-  { id: 'atardecer', name: 'Atardecer', c: ['#150A13', '#311828', '#FF6B4A', '#FFC857', '#C792FF'] },
-  { id: 'grafito', name: 'Grafito', c: ['#0A0B0D', '#1C1F24', '#C6F432', '#38BDF8', '#A78BFA'] },
-  { id: 'claro', name: 'Claro ejecutivo', c: ['#EEF2F8', '#FFFFFF', '#FF6A00', '#0EA5E9', '#2563EB'] }
+  { id: 'medianoche', name: 'Medianoche', d: 'Azul profundo + naranja Easy2Go', c: ['#070F22', '#13234A', '#FF7A1A', '#4FC3F7', '#2BD49A'] },
+  { id: 'oceano', name: 'Océano', d: 'Azul marino + cian', c: ['#021526', '#0A2F50', '#00C2FF', '#3B82F6', '#22D3A6'] },
+  { id: 'aurora', name: 'Aurora boreal', d: 'Verde azulado + menta', c: ['#03141A', '#0C3840', '#14E3B4', '#5AC8FA', '#A3E635'] },
+  { id: 'esmeralda', name: 'Esmeralda y oro', d: 'Verde profundo + dorado', c: ['#04130E', '#0D3022', '#E8B84A', '#34D399', '#A3B8FF'] },
+  { id: 'violeta', name: 'Violeta eléctrico', d: 'Índigo + violeta + cian', c: ['#0B0820', '#1C1645', '#8B5CF6', '#22D3EE', '#F472B6'] },
+  { id: 'atardecer', name: 'Atardecer', d: 'Ciruela + coral + dorado', c: ['#150A13', '#311828', '#FF6B4A', '#FFC857', '#C792FF'] },
+  { id: 'vino', name: 'Vino y oro', d: 'Borgoña + rosa + dorado', c: ['#14060A', '#2E111A', '#F43F5E', '#F5C26B', '#C4B5FD'] },
+  { id: 'grafito', name: 'Grafito', d: 'Negro mate + lima', c: ['#0A0B0D', '#1C1F24', '#C6F432', '#38BDF8', '#A78BFA'] },
+  { id: 'claro', name: 'Claro ejecutivo', d: 'Blanco + naranja + azul', c: ['#EEF2F8', '#FFFFFF', '#FF6A00', '#0EA5E9', '#2563EB'], light: true },
+  { id: 'arena', name: 'Arena', d: 'Crema cálido + terracota', c: ['#F5F0E8', '#FFFFFF', '#D9480F', '#0F766E', '#1D4ED8'], light: true }
 ];
 const curTheme = () => document.documentElement.dataset.theme || 'medianoche';
 function themePop() {
   let p = $('#themePop'); if (p) { p.classList.toggle('on'); return; }
   p = document.createElement('div'); p.id = 'themePop'; p.className = 'theme-pop';
-  p.innerHTML = `<h4>Estilo de la plataforma</h4><p>Elige la paleta que más te guste. Se guarda en este navegador.</p><div class="swatches">${THEMES.map(t => `<button class="sw ${curTheme() === t.id ? 'on' : ''}" data-theme-id="${t.id}"><div class="pv" style="background:linear-gradient(135deg,${t.c[0]},${t.c[1]})">${t.c.slice(2).map((c, i) => `<i style="background:${c};height:${[60, 85, 45][i]}%"></i>`).join('')}</div><span class="nm">${t.name}</span></button>`).join('')}</div>`;
+  const swb = t => `<button class="sw ${curTheme() === t.id ? 'on' : ''}" data-theme-id="${t.id}"><div class="pv" style="background:linear-gradient(135deg,${t.c[0]},${t.c[1]})">${t.c.slice(2).map((c, i) => `<i style="background:${c};height:${[60, 85, 45][i]}%"></i>`).join('')}</div><span class="nm">${t.name}<small style="display:block;font-weight:500;color:var(--ink3);font-size:11px">${t.d}</small></span></button>`;
+  p.innerHTML = `<h4>Colores de la plataforma</h4><p>Toca una combinación para verla al instante. Se guarda en este navegador.</p><h6>Oscuros</h6><div class="swatches">${THEMES.filter(t => !t.light).map(swb).join('')}</div><h6>Claros</h6><div class="swatches">${THEMES.filter(t => t.light).map(swb).join('')}</div>`;
   document.body.append(p); requestAnimationFrame(() => p.classList.add('on'));
 }
 function setTheme(id, x, y) {
@@ -954,7 +960,7 @@ document.addEventListener('pointermove', e => {
   if (t && !t.classList.contains('reveal') && e.pointerType === 'mouse' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const r = t.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; t.style.transform = `perspective(800px) rotateX(${(-y * 9).toFixed(2)}deg) rotateY(${(x * 11).toFixed(2)}deg) translateY(-4px)`; tiltEl = t; }
 });
 document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl = null; } });
-document.addEventListener('click', e => { const sw = e.target.closest('[data-theme-id]'); if (sw) { setTheme(sw.dataset.themeId, e.clientX, e.clientY); return; } if (e.target.closest('#themeBtn')) { themePop(); return; } const tp = $('#themePop'); if (tp && tp.classList.contains('on') && !e.target.closest('#themePop')) tp.classList.remove('on'); }, true);
+document.addEventListener('click', e => { const sw = e.target.closest('[data-theme-id]'); if (sw) { setTheme(sw.dataset.themeId, e.clientX, e.clientY); return; } if (e.target.closest('#themeBtn')) { try { localStorage.setItem('e2g:themeSeen', '1'); } catch (x) {} e.target.closest('#themeBtn').classList.remove('nudge'); themePop(); return; } const tp = $('#themePop'); if (tp && tp.classList.contains('on') && !e.target.closest('#themePop')) tp.classList.remove('on'); }, true);
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== current) go(h); });
 
 /* ================= datos de ejemplo ================= */
@@ -1055,6 +1061,7 @@ document.addEventListener('touchend', e => { if (!sw0) return; const t = e.chang
 
 /* ================= arranque ================= */
 try { ui.cView = localStorage.getItem('e2g:cv') || 'cards'; } catch (x) {}
+try { if (!localStorage.getItem('e2g:themeSeen')) $('#themeBtn').classList.add('nudge'); } catch (x) {}
 mobileNav();
 $('.brand').style.cursor = 'pointer'; $('.brand').title = 'Ver presentación'; $('.brand').onclick = () => welcome(true);
 const hasData = load();
