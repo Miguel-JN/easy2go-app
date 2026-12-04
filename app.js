@@ -449,7 +449,7 @@ function loadGlobeLib() {
 function destroyGlobe() { if (G3) { try { G3.pauseAnimation(); G3._destructor && G3._destructor(); } catch (e) {} G3 = null; } }
 const hexA = (h, a) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 function globe3d(host, dests) {
-  const cv = document.createElement('canvas'); cv.className = 'g-fallback'; cv.style.cssText = 'position:absolute;inset:40px 40px 40px 20px;width:calc(100% - 60px);height:calc(100% - 80px);transition:opacity .8s'; host.append(cv); if (!window.Globe) globe(cv, dests);
+  const cv = document.createElement('canvas'); cv.className = 'g-fallback'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;transition:opacity .8s'; host.append(cv); if (!window.Globe) globe(cv, dests);
   loadGlobeLib().then(ok => {
     if (!host.isConnected) return;
     if (!ok) { if (window.Globe === undefined && !cv.isConnected) host.append(cv); return; }
@@ -463,16 +463,18 @@ function globe3d(host, dests) {
     const arcs = dests.flatMap((d, k) => Array.from({ length: Math.min(3, d.n) }, (_, j) => ({ sLat: BOG[0], sLng: BOG[1], eLat: d.lat, eLng: d.lon, gap: Math.random(), n: d.n, t: 2200 + k * 260 + j * 400 })));
     g.width(host.clientWidth).height(host.clientHeight).backgroundColor('rgba(0,0,0,0)')
       .globeImageUrl(GIMG + 'earth-blue-marble.jpg').bumpImageUrl(GIMG + 'earth-topology.png')
-      .showAtmosphere(true).atmosphereColor(cc.atmo).atmosphereAltitude(0.24)
+      .showAtmosphere(true).atmosphereColor(cc.atmo).atmosphereAltitude(0.2)
       .arcsData(arcs).arcStartLat('sLat').arcStartLng('sLng').arcEndLat('eLat').arcEndLng('eLng')
       .arcColor(() => [hexA(cc.sky, .9), hexA(cc.or, .95)]).arcStroke(d => 0.35 + Math.min(1, d.n * 0.08)).arcAltitudeAutoScale(0.42)
       .arcDashLength(0.5).arcDashGap(0.18).arcDashInitialGap(d => d.gap).arcDashAnimateTime(d => d.t)
-      .pointsData(pts).pointColor(() => cc.or).pointAltitude(d => 0.01 + d.n * 0.012).pointRadius(0.5).pointsMerge(false)
+      .pointsData(pts).pointColor(() => cc.or).pointAltitude(0.006).pointRadius(d => 0.35 + Math.min(0.5, d.n * 0.05)).pointsMerge(false)
       .ringsData([bog, ...pts]).ringColor(d => tt => hexA(d.home ? cc.sky : cc.or, Math.max(0, 1 - tt))).ringMaxRadius(d => d.home ? 6 : 3 + d.n * 0.5).ringPropagationSpeed(2.4).ringRepeatPeriod(d => d.home ? 900 : 1500)
-      .labelsData([bog, ...pts]).labelText('label').labelSize(d => d.home ? 1.3 : 1.05).labelDotRadius(d => d.home ? 0.55 : 0.4).labelColor(d => d.home ? cc.sky : 'rgba(255,255,255,0.92)').labelResolution(3).labelAltitude(0.012);
-    const ctl = g.controls(); ctl.autoRotate = !reduce; ctl.autoRotateSpeed = 0.55; ctl.enableZoom = false; ctl.enableDamping = true; if (matchMedia('(pointer:coarse)').matches) ctl.enabled = false;
+      .labelsData([bog, ...pts]).labelText('label').labelSize(d => d.home ? 1.15 : 0.95).labelDotRadius(d => d.home ? 0.45 : 0.3).labelColor(d => d.home ? cc.sky : 'rgba(255,255,255,0.92)').labelResolution(3).labelAltitude(0.012);
+    const ctl = g.controls(); ctl.autoRotate = !reduce; ctl.autoRotateSpeed = 0.55; ctl.enableZoom = false; ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.rotateSpeed = 0.6; ctl.minPolarAngle = Math.PI * 0.18; ctl.maxPolarAngle = Math.PI * 0.82;
+    const coarse = matchMedia('(pointer:coarse)').matches; const fixTouch = () => host.querySelectorAll('canvas').forEach(c => c.style.touchAction = 'pan-y'); if (coarse) { fixTouch(); setTimeout(fixTouch, 500); }
+    let idleT; ctl.addEventListener('start', () => { ctl.autoRotate = false; clearTimeout(idleT); }); ctl.addEventListener('end', () => { clearTimeout(idleT); idleT = setTimeout(() => { if (!reduce) ctl.autoRotate = true; }, 4000); });
     g.pointOfView({ lat: 30, lng: -110, altitude: 3.4 }, 0);
-    setTimeout(() => { if (G3 === g) g.pointOfView({ lat: 18, lng: -48, altitude: 2.05 }, reduce ? 0 : 2600); }, 300);
+    setTimeout(() => { if (G3 === g) g.pointOfView({ lat: 16, lng: -50, altitude: host.clientWidth < 500 ? 2.6 : 2.25 }, reduce ? 0 : 2600); }, 300);
     const ro = new ResizeObserver(() => { if (G3 === g && host.clientWidth) g.width(host.clientWidth).height(host.clientHeight); }); ro.observe(host); observers.push(ro);
   });
 }
@@ -1063,7 +1065,7 @@ document.addEventListener('touchend', e => { if (!sw0) return; const t = e.chang
 
 /* ================= arranque ================= */
 try { ui.cView = localStorage.getItem('e2g:cv') || 'cards'; } catch (x) {}
-try { if (!localStorage.getItem('e2g:themeSeen')) $('#themeBtn').classList.add('nudge'); } catch (x) {}
+delete document.documentElement.dataset.theme; try { localStorage.removeItem('e2g:theme'); } catch (x) {}
 mobileNav();
 $('.brand').style.cursor = 'pointer'; $('.brand').title = 'Ver presentación'; $('.brand').onclick = () => welcome(true);
 const hasData = load();
