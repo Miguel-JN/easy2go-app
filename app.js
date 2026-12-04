@@ -449,9 +449,11 @@ function loadGlobeLib() {
 function destroyGlobe() { if (G3) { try { G3.pauseAnimation(); G3._destructor && G3._destructor(); } catch (e) {} G3 = null; } }
 const hexA = (h, a) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 function globe3d(host, dests) {
+  const cv = document.createElement('canvas'); cv.className = 'g-fallback'; cv.style.cssText = 'position:absolute;inset:40px 40px 40px 20px;width:calc(100% - 60px);height:calc(100% - 80px);transition:opacity .8s'; host.append(cv); if (!window.Globe) globe(cv, dests);
   loadGlobeLib().then(ok => {
     if (!host.isConnected) return;
-    if (!ok) { const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; host.append(cv); globe(cv, dests); return; }
+    if (!ok) { if (window.Globe === undefined && !cv.isConnected) host.append(cv); return; }
+    cancelAnimationFrame(globeRAF); cv.style.opacity = 0; setTimeout(() => cv.remove(), 800);
     destroyGlobe(); const cc = C(); const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let g; try { g = new window.Globe(host, { animateIn: true }); } catch (e) { g = window.Globe({ animateIn: true }); }
     if (typeof g === 'function' && !host.querySelector('canvas')) g(host);
