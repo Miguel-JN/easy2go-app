@@ -319,11 +319,11 @@ function renderNav() {
   $('#nav').innerHTML = VIEWS.map(v => v.sep ? `<div class="nav-sep">${v.sep}</div>` : `<button data-go="${v.id}" class="${v.id === current ? 'on' : ''}">${ic(v.icon)}<span>${v.name}</span>${v.id === 'pagos' && overdue ? `<span class="badge">${overdue}</span>` : ''}</button>`).join('');
   $('#sideFoot').innerHTML = S.demo ? `<b>Datos de ejemplo activos</b>Explora todo y luego bórralos en Ajustes para cargar los reales.` : `<b>${esc(S.settings.company)}</b>${S.sales.length} ventas · ${S.products.length} productos · ${S.advisors.length} asesores`;
 }
-function go(id) { current = VIEWS.some(v => v.id === id) ? id : 'panel'; if (location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current); render(); $('#side').classList.remove('open'); }
+function go(id) { current = VIEWS.some(v => v.id === id) ? id : 'panel'; if (location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current); render(); toggleMenu(false); }
 function render() {
   cleanupObservers(); cancelAnimationFrame(globeRAF); destroyGlobe(); while (timers.length) clearInterval(timers.pop()); CC = null;
   const v = VIEWS.find(x => x.id === current); $('#viewTitle').textContent = v.name; $('#viewSub').textContent = v.sub;
-  renderNav(); const el = $('#view'); el.classList.remove('view-enter'); void el.offsetWidth; el.classList.add('view-enter');
+  renderNav(); syncBnav(); const el = $('#view'); el.classList.remove('view-enter'); void el.offsetWidth; el.classList.add('view-enter');
   el.innerHTML = (R[current] || R.panel)(); (AFTER[current] || (() => {}))(el); reveal(el); countUp(el); fillBars(el); animDonuts(el); window.scrollTo({ top: 0 });
 }
 const sampleNote = () => S.demo ? `<span class="sample-note">${ic('alert')}Datos de ejemplo: bórralos en Ajustes cuando cargues los reales</span>` : '';
@@ -468,7 +468,7 @@ function globe3d(host, dests) {
       .pointsData(pts).pointColor(() => cc.or).pointAltitude(d => 0.01 + d.n * 0.012).pointRadius(0.5).pointsMerge(false)
       .ringsData([bog, ...pts]).ringColor(d => tt => hexA(d.home ? cc.sky : cc.or, Math.max(0, 1 - tt))).ringMaxRadius(d => d.home ? 6 : 3 + d.n * 0.5).ringPropagationSpeed(2.4).ringRepeatPeriod(d => d.home ? 900 : 1500)
       .labelsData([bog, ...pts]).labelText('label').labelSize(d => d.home ? 1.3 : 1.05).labelDotRadius(d => d.home ? 0.55 : 0.4).labelColor(d => d.home ? cc.sky : 'rgba(255,255,255,0.92)').labelResolution(3).labelAltitude(0.012);
-    const ctl = g.controls(); ctl.autoRotate = !reduce; ctl.autoRotateSpeed = 0.55; ctl.enableZoom = false; ctl.enableDamping = true;
+    const ctl = g.controls(); ctl.autoRotate = !reduce; ctl.autoRotateSpeed = 0.55; ctl.enableZoom = false; ctl.enableDamping = true; if (matchMedia('(pointer:coarse)').matches) ctl.enabled = false;
     g.pointOfView({ lat: 30, lng: -110, altitude: 3.4 }, 0);
     setTimeout(() => { if (G3 === g) g.pointOfView({ lat: 18, lng: -48, altitude: 2.05 }, reduce ? 0 : 2600); }, 300);
     const ro = new ResizeObserver(() => { if (G3 === g && host.clientWidth) g.width(host.clientWidth).height(host.clientHeight); }); ro.observe(host); observers.push(ro);
@@ -830,7 +830,7 @@ R.ajustes = () => `<div class="grid">
       <button class="btn" data-act="csv-moves">${ic('down')}Exportar movimientos (CSV)</button></div>
     <div class="mv" style="margin-top:16px;grid-template-columns:34px minmax(0,1fr)"><div class="ic" style="background:rgba(79,195,247,.14);color:var(--sky)">${ic('alert')}</div><div class="small">Para pasar los datos a otro computador: descarga el respaldo aquí y en el otro equipo usa <b>Restaurar desde respaldo</b>.</div></div></section>
   <section class="panel c12 reveal"><div class="panel-h"><div><h3>Datos</h3><p>${S.sales.length} ventas · ${S.products.length} productos · ${S.institutions.length} instituciones · ${S.advisors.length} asesores · ${S.expenses.length} gastos</p></div></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap">${S.demo ? `<button class="btn pri" data-act="clear-demo">${ic('trash')}Borrar datos de ejemplo y empezar con los reales</button>` : `<button class="btn" data-act="load-demo">${ic('spark')}Ver con datos de ejemplo</button>`}<button class="btn danger" data-act="wipe">${ic('trash')}Borrar todo</button></div></section></div>`;
+    <div style="display:flex;gap:10px;flex-wrap:wrap">${S.demo ? `<button class="btn pri" data-act="clear-demo">${ic('trash')}Borrar datos de ejemplo y empezar con los reales</button>` : `<button class="btn" data-act="load-demo">${ic('spark')}Ver con datos de ejemplo</button>`}<button class="btn" data-act="show-intro">${ic('globe')}Ver presentación</button><button class="btn danger" data-act="wipe">${ic('trash')}Borrar todo</button></div></section></div>`;
 
 /* ================= capas: drawer / modal / paleta ================= */
 let layerOpenId = null;
@@ -926,6 +926,7 @@ function handle(act, id, a) {
     case 'del-exp': return confirmBox('Se eliminará el gasto.', () => { S.expenses = S.expenses.filter(x => x.id !== id); save(); closeLayer(); render(); });
     case 'save-rates': { const v = Object.fromEntries(new FormData($('#fRates'))); CURR.forEach(c => { if (c !== 'COP') S.settings.rates[c] = numRaw(v[c]) || S.settings.rates[c]; }); S.settings.company = v.company || S.settings.company; S.settings.ratesDate = TODAY(); save(); toast('Ajustes guardados'); return render(); }
     case 'export-json': download('easy2go-respaldo-' + TODAY() + '.json', JSON.stringify(S, null, 1), 'application/json'); return toast('Respaldo descargado');
+    case 'show-intro': return welcome(true);
     case 'csv-sales': return csvSales();
     case 'csv-moves': return csvMoves();
     case 'load-demo': return confirmBox('Se reemplazarán los datos actuales por datos de ejemplo. Descarga un respaldo antes si tienes información real.', () => { S = demo(); save(); closeLayer(); toast('Datos de ejemplo cargados'); go('panel'); }, 'Cargar ejemplo');
@@ -945,7 +946,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { $('#themePop')?.classList.remove('on'); if (!closeModalOnly()) closeLayer(); }
   if (e.key === 'Enter' && e.target.closest?.('#fMv,#fInst,#fAdv,#fExp') && e.target.tagName === 'INPUT') { e.preventDefault(); $('.modal .btn.pri')?.click(); }
 });
-$('#searchBtn').onclick = palette; $('#newBtn').onclick = () => saleForm(); $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+$('#searchBtn').onclick = palette; $('#newBtn').onclick = () => saleForm(); $('#menuBtn').onclick = () => toggleMenu(!$('#side').classList.contains('open'));
 let tiltEl = null;
 document.addEventListener('pointermove', e => {
   const p = e.target.closest?.('.panel'); if (p) { const r = p.getBoundingClientRect(); p.style.setProperty('--mx', (e.clientX - r.left) + 'px'); p.style.setProperty('--my', (e.clientY - r.top) + 'px'); }
@@ -982,31 +983,80 @@ function demo() {
   return d;
 }
 
-/* ================= bienvenida ================= */
-function welcome() {
+/* ================= bienvenida / presentación ================= */
+function devicesHTML() {
+  return `<div class="stage" id="stage"><div class="devs" id="devs">
+    <div class="laptop"><div class="lid"><div class="scr"><div class="mu"><div class="ms"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+      <div class="mm"><div style="display:flex;justify-content:space-between;align-items:center;font:700 clamp(7px,1vw,13px) Sora,Inter,sans-serif">Panel<span style="width:22%;height:9px;border-radius:5px;background:#FF7A1A"></span></div>
+      <div class="kp"><div>Ventas<b>$1.025 M</b></div><div>Cobrado<b>$947 M</b></div><div>Utilidad<b>$163 M</b></div><div>Por cobrar<b>$342 M</b></div></div>
+      <div class="row2"><div class="card"><span class="lbl">Flujo mensual</span><div class="bars">${[55, 80, 45, 95, 65, 88, 72, 100].map((h, i) => `<i style="height:${h}%;animation-delay:${i * .18}s"></i>`).join('')}</div><svg class="ln" viewBox="0 0 200 80" preserveAspectRatio="none"><path d="M0 60 C25 20 45 70 70 40 S120 10 140 30 S180 5 200 15" fill="none" stroke="#2BD49A" stroke-width="2.5"/></svg></div>
+      <div class="card"><span class="lbl">Destinos</span><div class="mglobe"><svg viewBox="0 0 100 100"><path d="M30 65 Q45 20 72 30" fill="none" stroke="#FFA25A" stroke-width="1.6"/><path d="M30 65 Q55 35 80 55" fill="none" stroke="#FFA25A" stroke-width="1.6"/><path d="M30 65 Q40 40 55 25" fill="none" stroke="#4FC3F7" stroke-width="1.6"/><circle cx="30" cy="65" r="3" fill="#4FC3F7"/><circle cx="72" cy="30" r="2.5" fill="#FF7A1A"/><circle cx="80" cy="55" r="2.5" fill="#FF7A1A"/><circle cx="55" cy="25" r="2.5" fill="#FF7A1A"/></svg></div></div></div></div></div></div></div><div class="base"></div></div>
+    <div class="phone"><div class="pscr"><div class="isl"></div><div class="pu"><div class="ph">Estudiantes<i></i></div>
+      <div class="ppass"><div class="rt"><span>BOG</span><span class="dash"><i></i></span><span>YYZ</span></div><div class="sm">Valentina · Inglés 24 semanas · sale 14 dic</div></div>
+      <div class="ringw"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="17" fill="none" stroke="rgba(148,178,255,.15)" stroke-width="5"/><circle class="a" cx="22" cy="22" r="17" fill="none" stroke="#2BD49A" stroke-width="5" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg><div class="sm" style="margin:0">Pagado<br><b style="font-size:clamp(8px,1.1vw,14px);color:#fff">$9,8 M</b></div></div>
+      ${[['#2BD49A', 'Abono recibido', '+$2,0 M'], ['#FF7A1A', 'Despega en 11 días', 'MAD'], ['#9C8CFF', 'Comisión causada', '$480 mil']].map((x, i) => `<div class="li" style="--c:${x[0]};--k:${i}"><i></i><span>${x[1]}</span><b>${x[2]}</b></div>`).join('')}
+    </div></div></div>
+    <div class="w-badge wb1"><b>100%</b>en computador y celular</div><div class="w-badge wb2"><b>En vivo</b>pagos, viajes y comisiones</div>
+    <div class="shadow3d"></div></div></div>`;
+}
+function welcome(showOnly) {
   const w = document.createElement('div'); w.className = 'welcome';
   const words = 'Toda la operación de Easy2Go en una sola cabina'.split(' ');
-  w.innerHTML = `<canvas></canvas><div class="w-card"><div class="brand-mark"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18"/></svg></div>
+  w.innerHTML = `<canvas></canvas><div class="w-grid"><div class="w-card"><div class="brand-mark"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18"/></svg></div>
   <h1>${words.map((x, i) => `<span class="word" style="--d:${200 + i * 90}ms">${x === 'Easy2Go' ? '<em class="hl">Easy2Go</em>' : x}</span>`).join(' ')}</h1>
-  <p class="word" style="--d:1100ms">Estudiantes, abonos, giros a instituciones, comisiones de asesores, temporadas de viaje y la analítica que necesitas para decidir.</p>
-  <div class="w-actions word" style="--d:1300ms"><button class="btn pri" id="wDemo">${ic('spark')}Explorar con datos de ejemplo</button><button class="btn" id="wReal">${ic('plus')}Empezar con mis datos</button></div></div>`;
-  document.body.append(w);
+  <p class="word" style="--d:1100ms">Estudiantes, abonos, giros a instituciones, comisiones de asesores, temporadas de viaje y la analítica que necesitas para decidir. Desde el computador o el celular.</p>
+  <div class="w-feats word" style="--d:1200ms">${['Globo 3D en vivo', 'Cartera y cuotas', 'Comisiones automáticas', 'Temporadas de viaje', 'Informes de rentabilidad'].map(x => `<span>${x}</span>`).join('')}</div>
+  <div class="w-actions word" style="--d:1300ms">${showOnly ? `<button class="btn pri" id="wClose">${ic('check')}Entrar a la plataforma</button>` : `<button class="btn pri" id="wDemo">${ic('spark')}Explorar con datos de ejemplo</button><button class="btn" id="wReal">${ic('plus')}Empezar con mis datos</button>`}</div></div>
+  ${devicesHTML()}</div>`;
+  document.body.append(w); document.body.style.overflow = 'hidden';
   const cv = $('canvas', w), ctx = cv.getContext('2d'); const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() })); let run = true;
   const arcs = Array.from({ length: 7 }, (_, i) => ({ a: Math.random() * Math.PI * 2, s: .4 + Math.random() * .5, o: i / 7 }));
   const frame = now => { if (!run) return; const W = cv.width = innerWidth, H = cv.height = innerHeight; ctx.clearRect(0, 0, W, H); const t = now / 1000;
     stars.forEach(s => { ctx.fillStyle = `rgba(180,210,255,${.2 + s.z * .6 * (0.6 + 0.4 * Math.sin(t * 2 + s.x * 20))})`; ctx.fillRect(s.x * W, s.y * H, 1.5 * s.z + .5, 1.5 * s.z + .5); });
-    const cx = W / 2, cy = H * 1.15, R = Math.max(W, H) * .62; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); const g = ctx.createRadialGradient(cx, cy - R, R * .2, cx, cy, R); g.addColorStop(0, 'rgba(47,107,255,.35)'); g.addColorStop(1, 'rgba(10,30,80,.05)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(79,195,247,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    const cx = W / 2, cy = H * 1.25, R = Math.max(W, H) * .62; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); const g = ctx.createRadialGradient(cx, cy - R, R * .2, cx, cy, R); g.addColorStop(0, 'rgba(47,107,255,.3)'); g.addColorStop(1, 'rgba(10,30,80,.05)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(79,195,247,.3)'; ctx.lineWidth = 1.5; ctx.stroke();
     arcs.forEach(a => { const p = (t * .18 * a.s + a.o) % 1; const x0 = cx + Math.cos(Math.PI * 1.5 - .5 + a.a * .15) * R, y0 = cy + Math.sin(Math.PI * 1.5 - .5 + a.a * .15) * R; const x1 = x0 + 260 + a.a * 40, y1 = y0 + 30; const mx = (x0 + x1) / 2, my = y0 - 180 - a.a * 20;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.strokeStyle = 'rgba(255,162,90,.25)'; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.strokeStyle = 'rgba(255,162,90,.22)'; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
       const q = p, bx = (1 - q) * (1 - q) * x0 + 2 * (1 - q) * q * mx + q * q * x1, by = (1 - q) * (1 - q) * y0 + 2 * (1 - q) * q * my + q * q * y1; ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fillStyle = '#FF7A1A'; ctx.shadowColor = '#FF7A1A'; ctx.shadowBlur = 16; ctx.fill(); ctx.shadowBlur = 0; });
     requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
-  const leave = (data) => { S = data; save(); w.classList.add('w-out'); setTimeout(() => { run = false; w.remove(); }, 850); go(data.demo ? 'panel' : 'productos'); if (!data.demo) setTimeout(() => toast('Empieza creando tus productos e instituciones'), 900); };
-  $('#wDemo', w).onclick = () => leave(demo()); $('#wReal', w).onclick = () => leave(blank());
+  // parallax 3D con mouse o inclinación del teléfono
+  const devs = $('#devs', w); let ready = false; setTimeout(() => { ready = true; devs.style.animation = 'none'; }, 1950);
+  const tilt = (x, y) => { if (ready) devs.style.transform = `rotateY(${(x * 16).toFixed(2)}deg) rotateX(${(-y * 10).toFixed(2)}deg)`; };
+  w.addEventListener('pointermove', e => tilt(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5));
+  const ori = e => { if (e.gamma != null) tilt(Math.max(-1, Math.min(1, e.gamma / 30)) * .5, Math.max(-1, Math.min(1, (e.beta - 40) / 40)) * .5); };
+  addEventListener('deviceorientation', ori);
+  const leave = (data) => { if (data) { S = data; save(); } w.classList.add('w-out'); removeEventListener('deviceorientation', ori); setTimeout(() => { run = false; w.remove(); document.body.style.overflow = ''; }, 850);
+    if (data) { go(data.demo ? 'panel' : 'productos'); if (!data.demo) setTimeout(() => toast('Empieza creando tus productos e instituciones'), 900); } };
+  if (showOnly) $('#wClose', w).onclick = () => leave(null);
+  else { $('#wDemo', w).onclick = () => leave(demo()); $('#wReal', w).onclick = () => leave(blank()); }
 }
+
+/* ================= navegación móvil ================= */
+function mobileNav() {
+  const n = document.createElement('nav'); n.className = 'bnav'; n.setAttribute('aria-label', 'Navegación');
+  const items = [['panel', 'home', 'Panel'], ['clientes', 'users', 'Estudiantes'], ['__new', 'plus', 'Venta'], ['pagos', 'wallet', 'Pagos'], ['__menu', 'grid', 'Más']];
+  n.innerHTML = items.map(([id, icn, lab]) => `<button data-bn="${id}" class="${id === '__new' ? 'bn-new' : ''}">${ic(icn)}<span>${lab}</span></button>`).join('');
+  document.body.append(n);
+  const sc = document.createElement('div'); sc.className = 'side-scrim'; $('.app').append(sc);
+  sc.onclick = () => toggleMenu(false);
+  n.onclick = e => { const b = e.target.closest('[data-bn]'); if (!b) return; const id = b.dataset.bn; if (id === '__new') return saleForm(); if (id === '__menu') return toggleMenu(true); go(id); };
+}
+function toggleMenu(open) { $('#side').classList.toggle('open', open); document.body.classList.toggle('menu-open', open); }
+function syncBnav() { $$('.bnav [data-bn]').forEach(b => b.classList.toggle('on', b.dataset.bn === current)); }
+// deslizar para cerrar menú y paneles
+let sw0 = null;
+document.addEventListener('touchstart', e => { const t = e.touches[0]; sw0 = { x: t.clientX, y: t.clientY, el: e.target }; }, { passive: true });
+document.addEventListener('touchend', e => { if (!sw0) return; const t = e.changedTouches[0]; const dx = t.clientX - sw0.x, dy = t.clientY - sw0.y; const el = sw0.el; sw0 = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > 60 || el.closest?.('.tbl-wrap,.gantt,.chips,.ticker,input,textarea,select')) return;
+  if (dx < 0 && document.body.classList.contains('menu-open')) return toggleMenu(false);
+  if (dx > 0 && el.closest?.('.drawer') && !$('#mstack')) return closeLayer();
+  if (dx > 0 && sw0 === null && (t.clientX - dx) < 24 && !$('.drawer.on')) return toggleMenu(true);
+}, { passive: true });
 
 /* ================= arranque ================= */
 try { ui.cView = localStorage.getItem('e2g:cv') || 'cards'; } catch (x) {}
+mobileNav();
+$('.brand').style.cursor = 'pointer'; $('.brand').title = 'Ver presentación'; $('.brand').onclick = () => welcome(true);
 const hasData = load();
 if (!hasData) { S = blank(); welcome(); }
 const h = location.hash.slice(1); current = VIEWS.some(v => v.id === h) ? h : 'panel'; render();
