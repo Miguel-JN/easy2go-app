@@ -414,7 +414,7 @@ function boardHTML(list) {
 function flaps(root, only) {
   const CH = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   (only || $$('.flap', root)).forEach((f, fi) => { const txt = [...(f.dataset.text || '')]; f.innerHTML = txt.map(() => '<span></span>').join(''); const sp = [...f.children];
-    sp.forEach((s, i) => { if (reduce) { s.textContent = txt[i]; return; } let n = 4 + Math.floor(Math.random() * 5) + Math.floor(i / 2); const tick = () => { if (!s.isConnected) return; if (n-- <= 0) { s.textContent = txt[i]; s.classList.remove('go'); return; } s.textContent = CH[Math.floor(Math.random() * CH.length)]; s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); setTimeout(tick, 60); }; setTimeout(tick, (only ? 0 : fi * 22) + i * 8); }); });
+    sp.forEach((s, i) => { if (reduce) { s.textContent = txt[i]; return; } let n = 4 + Math.floor(Math.random() * 5) + Math.floor(i / 2); const tick = () => { if (!s.isConnected) return; if (document.hidden) n = 0; if (n-- <= 0) { s.textContent = txt[i]; s.classList.remove('go'); return; } s.textContent = CH[Math.floor(Math.random() * CH.length)]; s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); setTimeout(tick, 60); }; setTimeout(tick, (only ? 0 : fi * 22) + i * 8); }); });
 }
 function kpi(label, val, icon, rgb, foot, sp, i, sub) { return `<section class="panel kpi c3 reveal tilt" style="--tint:rgba(${rgb},.14);--tc:rgb(${rgb})"><span class="ring-b"></span><div class="lab"><i>${ic(icon)}</i>${label}</div><div class="val" data-count="${val}">0</div>${sub ? `<div class="foot" style="margin-bottom:4px">${sub}</div>` : ''}<div class="foot">${foot}</div>${sp}</section>`; }
 function seasonHTML(live) {
@@ -434,7 +434,7 @@ AFTER.panel = el => {
   const lg = $('#globeLegend', el); if (lg) lg.innerHTML = dests.slice().sort((a, b) => b.n - a.n).slice(0, 4).map(d => `<span><b>${d.n}</b> ${esc(d.country)}</span>`).join('') + (dests.length ? '<span class="small muted">Arrastra para girar el planeta</span>' : '');
   requestAnimationFrame(() => setTimeout(() => $$('.gauge .arc', el).forEach(a => a.style.strokeDashoffset = a.dataset.off), 150));
   flaps(el);
-  const rows = $$('.board-r', el); if (rows.length) timers.push(setInterval(() => { const rr = rows[Math.floor(Math.random() * rows.length)]; if (rr && rr.isConnected) flaps(rr, $$('.flap', rr)); }, 5200));
+  const rows = $$('.board-r', el); if (rows.length) timers.push(setInterval(() => { if (document.hidden) return; const rr = rows[Math.floor(Math.random() * rows.length)]; if (rr && rr.isConnected) flaps(rr, $$('.flap', rr)); }, 7000));
 };
 
 /* ================= globo 3D realista ================= */
