@@ -168,6 +168,11 @@ const I = {
 const ic = (n, sw = 2) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n] || ''}</svg>`;
 const PLANE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
 
+/* ================= colores del tema ================= */
+let CC = null;
+function C() { if (CC) return CC; const cs = getComputedStyle(document.documentElement); const g = n => cs.getPropertyValue(n).trim();
+  CC = { or: g('--or'), or2: g('--or2'), sky: g('--sky'), blue: g('--blue'), ok: g('--ok'), warn: g('--warn'), bad: g('--bad'), vio: g('--vio'), ink: g('--ink'), ink2: g('--ink2'), ink3: g('--ink3'), bg: g('--bg'), t: g('--t'), atmo: g('--atmo') }; return CC; }
+const timers = [];
 /* ================= UI comunes ================= */
 const pill = st => `<span class="pill" style="--pc:${STATUS_C[st] || '113,131,173'}">${esc(st)}</span>`;
 const stPill = st => { const m = { 'Pagada':'43,212,154','Vencida':'255,92,122','Próxima':'255,194,75','Programada':'79,195,247' }; return `<span class="pill" style="--pc:${m[st]}">${st}</span>`; };
@@ -193,7 +198,7 @@ function countUp(root) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) el.textContent = F(to); else requestAnimationFrame(step);
   });
 }
-function reveal(root) { $$('.reveal', root).forEach((el, i) => { el.style.setProperty('--d', Math.min(i * 60, 700) + 'ms'); requestAnimationFrame(() => el.classList.add('in')); }); }
+function reveal(root) { $$('.reveal', root).forEach((el, i) => { el.style.setProperty('--d', Math.min(i * 60, 700) + 'ms'); el.addEventListener('animationend', ev => { if (ev.target === el) el.classList.remove('reveal', 'in'); }); requestAnimationFrame(() => el.classList.add('in')); }); }
 function fillBars(root) { requestAnimationFrame(() => setTimeout(() => $$('[data-w]', root).forEach(el => el.style.width = el.dataset.w + '%'), 60)); }
 
 /* ================= gráficas SVG ================= */
@@ -211,9 +216,9 @@ function lineChart(host, { labels, series, type = 'line' }) {
     const max = niceMax(Math.max(1, ...series.flatMap(s => s.values))); const n = labels.length;
     const x = i => L + (n === 1 ? iw / 2 : iw * i / (n - 1)); const y = v => T + ih - ih * v / max;
     let g = `<defs>${series.map((s, k) => `<linearGradient id="lg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".35"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
-    for (let i = 0; i <= 4; i++) { const v = max * i / 4, yy = y(v); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(148,178,255,.1)"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#7183AD">${compact(v).replace('$', '')}</text>`; }
+    for (let i = 0; i <= 4; i++) { const v = max * i / 4, yy = y(v); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(${C().t},.1)"/><text x="${L - 8}" y="${yy + 4}" text-anchor="end" font-size="11" fill="${C().ink3}">${compact(v).replace('$', '')}</text>`; }
     const step = Math.ceil(n / (narrow ? 5 : 12));
-    labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7183AD">${esc(narrow ? l.split(' ')[0] : l)}</text>`; });
+    labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${C().ink3}">${esc(narrow ? l.split(' ')[0] : l)}</text>`; });
     if (type === 'bar') {
       const bw = Math.max(4, iw / n / (series.length + .8)); series.forEach((s, k) => s.values.forEach((v, i) => { const bx = L + iw * (i + .5) / n - bw * series.length / 2 + k * bw, by = y(v);
         g += `<rect class="gbar" x="${bx}" y="${by}" width="${bw - 2}" height="${Math.max(0, T + ih - by)}" rx="4" fill="${s.color}" style="transform-box:fill-box;transform-origin:bottom;${first ? `animation:grow2 .8s cubic-bezier(.2,.8,.2,1) ${i * 30}ms both` : ''}"/>`; }));
@@ -222,29 +227,29 @@ function lineChart(host, { labels, series, type = 'line' }) {
         if (!s.noArea) g += `<path d="${d} L${x(n - 1)},${T + ih} L${x(0)},${T + ih}Z" fill="url(#lg${k})" style="${first ? 'animation:fadeA 1.2s ease both' : ''}"/>`;
         g += `<path class="ln" d="${d}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 5"' : ''}/>`; });
     }
-    g += `<line id="hx" y1="${T}" y2="${T + ih}" stroke="rgba(255,255,255,.25)" opacity="0"/><g id="hd"></g><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent" id="hov"/>`;
+    g += `<line id="hx" y1="${T}" y2="${T + ih}" stroke="rgba(${C().t},.35)" opacity="0"/><g id="hd"></g><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent" id="hov"/>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
     if (first && type !== 'bar') $$('path.ln', svg).forEach(p => { if (p.getAttribute('stroke-dasharray')) return; const len = p.getTotalLength(); p.style.strokeDasharray = len; p.style.strokeDashoffset = len; p.getBoundingClientRect(); p.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)'; p.style.strokeDashoffset = 0; });
     first = false;
     const hov = $('#hov', svg), hx = $('#hx', svg), hd = $('#hd', svg);
     hov.onmousemove = e => { const r = svg.getBoundingClientRect(); const mx = e.clientX - r.left; const i = Math.max(0, Math.min(n - 1, Math.round((mx - L) / iw * (n - 1))));
       const xx = type === 'bar' ? L + iw * (i + .5) / n : x(i); hx.setAttribute('x1', xx); hx.setAttribute('x2', xx); hx.setAttribute('opacity', 1);
-      hd.innerHTML = type === 'bar' ? '' : series.map(s => `<circle cx="${xx}" cy="${y(s.values[i])}" r="5" fill="${s.color}" stroke="#0B1631" stroke-width="2"/>`).join('');
+      hd.innerHTML = type === 'bar' ? '' : series.map(s => `<circle cx="${xx}" cy="${y(s.values[i])}" r="5" fill="${s.color}" stroke="${C().bg}" stroke-width="2"/>`).join('');
       tip.innerHTML = `<b>${esc(labels[i])}</b><br>` + series.map(s => `<span style="color:${s.color}">●</span> ${esc(s.name)}: <b>${money(s.values[i])}</b>`).join('<br>'); tip.classList.add('on'); placeTip(e); };
     hov.onmouseleave = () => { hx.setAttribute('opacity', 0); hd.innerHTML = ''; tip.classList.remove('on'); };
   };
   const ro = new ResizeObserver(draw); ro.observe(host); observers.push(ro);
 }
 function donut(items, { size = 180, label = 'Total', fmtFn = compact } = {}) {
-  const tot = sum(items, i => i.value) || 1, r = 70, C = 2 * Math.PI * r; let off = 0;
-  const segs = items.map((it, k) => { const len = C * it.value / tot; const s = `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${it.color}" stroke-width="20" stroke-dasharray="0 ${C}" data-len="${Math.max(0, len - 2)}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)" style="transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1) ${k * 90}ms;cursor:pointer" data-tip="<b>${esc(it.name)}</b><br>${esc(fmtFn(it.value))} · ${pct(it.value / tot * 100, 1)}"/>`; off += len; return s; }).join('');
-  return `<svg viewBox="0 0 180 180" class="donut"><circle cx="90" cy="90" r="${r}" fill="none" stroke="rgba(148,178,255,.08)" stroke-width="20"/>${segs}<text x="90" y="86" text-anchor="middle" font-size="12" fill="#A9B6D6">${esc(label)}</text><text x="90" y="108" text-anchor="middle" font-size="19" font-weight="700" fill="#EAF0FF" font-family="Sora, Inter, sans-serif">${esc(fmtFn(sum(items, i => i.value)))}</text></svg>`;
+  const tot = sum(items, i => i.value) || 1, r = 70, CIR = 2 * Math.PI * r; let off = 0;
+  const segs = items.map((it, k) => { const len = CIR * it.value / tot; const s = `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${it.color}" stroke-width="20" stroke-dasharray="0 ${CIR}" data-len="${Math.max(0, len - 2)}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)" style="transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1) ${k * 90}ms;cursor:pointer" data-tip="<b>${esc(it.name)}</b><br>${esc(fmtFn(it.value))} · ${pct(it.value / tot * 100, 1)}"/>`; off += len; return s; }).join('');
+  return `<svg viewBox="0 0 180 180" class="donut"><circle cx="90" cy="90" r="${r}" fill="none" stroke="rgba(${C().t},.08)" stroke-width="20"/>${segs}<text x="90" y="86" text-anchor="middle" font-size="12" fill="${C().ink2}">${esc(label)}</text><text x="90" y="108" text-anchor="middle" font-size="19" font-weight="700" fill="${C().ink}" font-family="Sora, Inter, sans-serif">${esc(fmtFn(sum(items, i => i.value)))}</text></svg>`;
 }
 function animDonuts(root) { requestAnimationFrame(() => setTimeout(() => $$('.donut circle[data-len]', root).forEach(c => c.setAttribute('stroke-dasharray', c.dataset.len + ' 1000')), 80)); }
 const hbars = (rows, fmtFn = compact, c1, c2) => { const mx = Math.max(1, ...rows.map(r => r.value)); return rows.map(r => `<div class="hbar"><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><div class="tr"><div class="fl" data-w="${(r.value / mx * 100).toFixed(1)}" style="${r.c1 || c1 ? `--c1:${r.c1 || c1};--c2:${r.c2 || c2 || r.c1 || c1}` : ''}"></div></div><span class="v">${esc(fmtFn(r.value))}</span></div>`).join('') || '<div class="muted small">Sin datos aún.</div>'; };
 const spark = (vals, color) => { if (vals.length < 2) return ''; const mx = Math.max(1, ...vals), w = 200, h = 48; const pts = vals.map((v, i) => [i / (vals.length - 1) * w, h - 4 - (v / mx) * (h - 10)]); const d = smooth(pts);
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="sp${color.slice(1)}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d} L${w},${h} L0,${h}Z" fill="url(#sp${color.slice(1)})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2"/></svg>`; };
-const ring = (p, sz = 62, col = 'var(--ok)') => { const r = 26, C = 2 * Math.PI * r; return `<svg class="ring" viewBox="0 0 62 62" style="width:${sz}px;height:${sz}px"><circle cx="31" cy="31" r="${r}" fill="none" stroke="rgba(148,178,255,.12)" stroke-width="6"/><circle cx="31" cy="31" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 31 31)"/><text x="31" y="36" text-anchor="middle">${Math.round(p)}%</text></svg>`; };
+const ring = (p, sz = 62, col = 'var(--ok)') => { const r = 26, CIR = 2 * Math.PI * r; return `<svg class="ring" viewBox="0 0 62 62" style="width:${sz}px;height:${sz}px"><circle cx="31" cy="31" r="${r}" fill="none" stroke="rgba(${C().t},.12)" stroke-width="6"/><circle cx="31" cy="31" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${CIR * p / 100} ${CIR}" transform="rotate(-90 31 31)"/><text x="31" y="36" text-anchor="middle">${Math.round(p)}%</text></svg>`; };
 const st = document.createElement('style'); st.textContent = '@keyframes grow2{from{transform:scaleY(0)}}@keyframes fadeA{from{opacity:0}}'; document.head.append(st);
 
 /* ================= globo 3D ================= */
@@ -316,7 +321,7 @@ function renderNav() {
 }
 function go(id) { current = VIEWS.some(v => v.id === id) ? id : 'panel'; if (location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current); render(); $('#side').classList.remove('open'); }
 function render() {
-  cleanupObservers(); cancelAnimationFrame(globeRAF);
+  cleanupObservers(); cancelAnimationFrame(globeRAF); destroyGlobe(); while (timers.length) clearInterval(timers.pop()); CC = null;
   const v = VIEWS.find(x => x.id === current); $('#viewTitle').textContent = v.name; $('#viewSub').textContent = v.sub;
   renderNav(); const el = $('#view'); el.classList.remove('view-enter'); void el.offsetWidth; el.classList.add('view-enter');
   el.innerHTML = (R[current] || R.panel)(); (AFTER[current] || (() => {}))(el); reveal(el); countUp(el); fillBars(el); animDonuts(el); window.scrollTo({ top: 0 });
@@ -328,58 +333,169 @@ const emptyBlock = (title, text, act, label) => `<div class="panel empty reveal"
 const R = {}, AFTER = {};
 
 /* ---- PANEL ---- */
+function prevRange(r) { if (r.per === 'all') return null; const t = TODAY(); const days = diffDays(r.from, t); return { from: addDays(r.from, -days - 1), to: addDays(r.from, -1) }; }
+const inR2 = (d, r) => d && r && d >= r.from && d <= r.to;
+function delta(cur, prev) { if (prev == null || !prev) return ''; const p = (cur - prev) / Math.abs(prev) * 100; if (!isFinite(p)) return ''; return `<span class="delta ${p >= 0 ? 'u' : 'd'}">${p >= 0 ? '▲' : '▼'} ${pct(Math.abs(p))}</span><span>vs periodo anterior</span>`; }
 R.panel = () => {
-  const E = enrich(), r = range(), t = TODAY(); const live = E.filter(e => e.c.status !== 'Cancelado');
-  const sold = live.filter(e => inR(e.s.saleDate, r)); const mv = allMoves(E).filter(m => inR(m.date, r));
+  const E = enrich(), r = range(), pr = prevRange(r), t = TODAY(); const live = E.filter(e => e.c.status !== 'Cancelado');
+  const sold = live.filter(e => inR(e.s.saleDate, r)), soldP = pr ? live.filter(e => inR2(e.s.saleDate, pr)) : [];
+  const MV = allMoves(E), mv = MV.filter(m => inR(m.date, r)), mvP = pr ? MV.filter(m => inR2(m.date, pr)) : [];
   const ventas = sum(sold, e => e.c.total), utilidad = sum(sold, e => e.c.net), cobrado = sum(mv.filter(m => m.kind === 'in'), m => numRaw(m.amount)), gastos = sum(mv.filter(m => m.kind === 'exp'), m => numRaw(m.amount));
+  const ventasP = sum(soldP, e => e.c.total), cobradoP = sum(mvP.filter(m => m.kind === 'in'), m => numRaw(m.amount)), netaP = sum(soldP, e => e.c.net) - sum(mvP.filter(m => m.kind === 'exp'), m => numRaw(m.amount));
   const porCobrar = sum(live, e => e.c.balance); const vencido = sum(live, e => sum(plan(e.s, e.c).filter(x => x.st === 'Vencida'), x => x.due));
   const abroad = live.filter(e => e.c.status === 'En el exterior'); const soon = live.filter(e => e.s.startDate && e.s.startDate > t && diffDays(t, e.s.startDate) <= 90);
-  const keys = monthKeys(r, E); const byM = k => sum(sold.filter(e => mkey(e.s.saleDate) === k), e => e.c.total);
-  const cobM = k => sum(mv.filter(m => m.kind === 'in' && mkey(m.date) === k), m => numRaw(m.amount)); const gasM = k => sum(mv.filter(m => m.kind === 'exp' && mkey(m.date) === k), m => numRaw(m.amount));
-  const netM = k => sum(sold.filter(e => mkey(e.s.saleDate) === k), e => e.c.net);
+  const keys = monthKeys(r, E); const cc = C();
+  const byM = k => sum(sold.filter(e => mkey(e.s.saleDate) === k), e => e.c.total), cobM = k => sum(mv.filter(m => m.kind === 'in' && mkey(m.date) === k), m => numRaw(m.amount)), gasM = k => sum(mv.filter(m => m.kind === 'exp' && mkey(m.date) === k), m => numRaw(m.amount)), netM = k => sum(sold.filter(e => mkey(e.s.saleDate) === k), e => e.c.net);
   const byCat = CATS.map(c => ({ name: c.name, color: c.color, value: sum(sold.filter(e => e.cat.id === c.id), e => e.c.total) })).filter(x => x.value > 0);
   const dues = live.flatMap(e => plan(e.s, e.c).filter(x => x.st === 'Vencida' || x.st === 'Próxima').map(x => ({ ...x, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-  const nextTrips = live.filter(e => e.s.startDate && e.s.startDate >= t).sort((a, b) => a.s.startDate.localeCompare(b.s.startDate)).slice(0, 6);
   const topProd = Object.values(groupBy(sold, e => e.p.name || 'Sin producto')).map(g => ({ name: g[0].p.name || 'Sin producto', value: sum(g, e => e.c.net), c1: g[0].cat.color })).sort((a, b) => b.value - a.value).slice(0, 6);
-  if (!S.sales.length && !S.products.length) return `<div class="grid">${heroHTML(0, 0, 0, 0)}<div class="c12">${emptyBlock('Empecemos a cargar la operación', 'Primero crea tus productos (programas e instituciones) y tus asesores; luego registra cada estudiante que te ha comprado.', 'new-product', 'Crear primer producto')}</div></div>`;
+  const byCountry = Object.values(groupBy(live.filter(e => inR(e.s.saleDate, r)), e => e.p.country || 'Otro')).map(g => ({ name: (COUNTRIES[g[0].p.country] || COUNTRIES.Otro)[0] + ' · ' + (g[0].p.country || 'Otro') + ' (' + g.length + ')', value: sum(g, e => e.c.total) })).sort((a, b) => b.value - a.value).slice(0, 6);
+  const next = live.filter(e => e.s.startDate && e.s.startDate >= t).sort((a, b) => a.s.startDate.localeCompare(b.s.startDate));
+  const cobMes = sum(MV.filter(m => m.kind === 'in' && mkey(m.date) === mkey(t)), m => numRaw(m.amount));
+  if (!S.sales.length && !S.products.length) return `<div class="grid">${heroHTML(0, 0, 0, 0, null, 0, 0)}<div class="c12">${emptyBlock('Empecemos a cargar la operación', 'Primero crea tus productos (programas e instituciones) y tus asesores; luego registra cada estudiante que te ha comprado.', 'new-product', 'Crear primer producto')}</div></div>`;
+  // embudo acumulado
+  const order = ['Asesoría', 'Inscrito', 'Admisión', 'Visa en trámite', 'Visa aprobada', 'En el exterior', 'Finalizado'];
+  const lvl = st => order.indexOf(st); const stagesF = [['Asesoría', 0], ['Inscrito', 1], ['Admisión', 2], ['Visa', 3], ['En el exterior', 5], ['Finalizado', 6]];
+  const fun = stagesF.map(([n, i]) => ({ n, v: live.filter(e => lvl(e.c.status) >= i).length })); const fmx = Math.max(1, fun[0].v);
+  const fc = [[cc.sky, cc.blue], [cc.blue, cc.vio], [cc.vio, cc.or], [cc.or, cc.or2], [cc.or2, cc.warn], [cc.ok, cc.sky]];
+  // medidores
+  const g1 = ventas ? Math.min(100, cobrado / ventas * 100) : 0, gan = sum(sold, e => e.c.profit), g2 = ventas ? gan / ventas * 100 : 0, g3 = porCobrar ? Math.max(0, 100 - vencido / porCobrar * 100) : 100;
   return `<div class="grid">
-  ${heroHTML(abroad.length, soon.length, porCobrar, utilidad)}
-  ${kpi('Ventas del periodo', ventas, 'trend', '79,195,247', `${sold.length} matrículas · ticket ${compact(sold.length ? ventas / sold.length : 0)}`, spark(keys.map(byM), '#4FC3F7'), 0)}
-  ${kpi('Dinero cobrado', cobrado, 'coin', '43,212,154', `${pct(ventas ? cobrado / ventas * 100 : 0)} de lo vendido en el periodo`, spark(keys.map(cobM), '#2BD49A'), 1)}
-  ${kpi('Utilidad neta estimada', utilidad - gastos, 'spark', '255,122,26', `Ganancia ${compact(utilidad)} − gastos ${compact(gastos)}`, spark(keys.map(k => netM(k) - gasM(k)).map(v => Math.max(0, v)), '#FF7A1A'), 2)}
-  ${kpi('Cartera por cobrar', porCobrar, 'alert', '255,92,122', vencido ? `<span class="down">${money(vencido)} vencido</span>` : '<span class="up">Nada vencido</span>', '', 3)}
-  <section class="panel c8 reveal"><div class="panel-h"><div><h3>Flujo mensual</h3><p>Vendido vs. cobrado vs. gastos</p></div><div class="r legend"><span style="--c:#4FC3F7">Vendido</span><span style="--c:#2BD49A">Cobrado</span><span style="--c:#FF5C7A">Gastos</span></div></div><div class="fig" id="flow" style="min-height:290px"></div></section>
+  ${heroHTML(abroad.length, soon.length, porCobrar, utilidad, next[0], new Set(abroad.map(e => e.p.country)).size, cobMes)}
+  ${tickerHTML(E)}
+  ${kpi('Ventas del periodo', ventas, 'trend', '79,195,247', pr ? delta(ventas, ventasP) : `${sold.length} matrículas`, spark(keys.map(byM), cc.sky), 0, `${sold.length} matrículas · ticket ${compact(sold.length ? ventas / sold.length : 0)}`)}
+  ${kpi('Dinero cobrado', cobrado, 'coin', '43,212,154', pr ? delta(cobrado, cobradoP) : '', spark(keys.map(cobM), cc.ok), 1, `${pct(ventas ? cobrado / ventas * 100 : 0)} de lo vendido en el periodo`)}
+  ${kpi('Utilidad neta estimada', utilidad - gastos, 'spark', '255,122,26', pr ? delta(utilidad - gastos, netaP) : '', spark(keys.map(k => Math.max(0, netM(k) - gasM(k))), cc.or), 2, `Ganancia ${compact(utilidad)} − gastos ${compact(gastos)}`)}
+  ${kpi('Cartera por cobrar', porCobrar, 'alert', '255,92,122', vencido ? `<span class="delta d">${compact(vencido)} vencido</span>` : '<span class="delta u">Nada vencido</span>', '', 3, `${live.filter(e => e.c.balance > 1).length} estudiantes con saldo`)}
+  <section class="panel c8 reveal"><div class="panel-h"><div><h3>Flujo mensual</h3><p>Vendido vs. cobrado vs. gastos</p></div><div class="r legend"><span style="--c:var(--sky)">Vendido</span><span style="--c:var(--ok)">Cobrado</span><span style="--c:var(--bad)">Gastos</span></div></div><div class="fig" id="flow" style="min-height:300px"></div></section>
   <section class="panel c4 reveal"><div class="panel-h"><div><h3>¿Qué se vende?</h3><p>Ventas por tipo de programa</p></div></div>${byCat.length ? `<div class="donut-wrap" style="grid-template-columns:1fr;justify-items:center">${donut(byCat, { label: 'Vendido' })}<div class="dl" style="width:100%">${byCat.map(c => `<div><i style="--c:${c.color}"></i><span>${esc(c.name)}</span><b>${compact(c.value)}</b></div>`).join('')}</div></div>` : '<div class="muted small">Sin ventas en el periodo.</div>'}</section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Cobros que requieren atención</h3><p>Cuotas vencidas y próximas a vencer</p></div><div class="r"><button class="btn sm" data-go="pagos">Ver cartera</button></div></div>${dues.length ? dues.map(d => `<div class="mv" data-open="${d.e.s.id}" style="cursor:pointer"><div class="ic" style="${d.st === 'Vencida' ? 'background:rgba(255,92,122,.14);color:var(--bad)' : 'background:rgba(255,194,75,.14);color:var(--warn)'}">${ic('clock')}</div><div><b style="font-weight:600">${esc(d.e.s.student)}</b><div class="small muted">Cuota ${d.i}/${d.n} · ${d.st === 'Vencida' ? 'venció hace ' + (-d.days) + ' días' : d.days === 0 ? 'vence hoy' : 'vence en ' + d.days + ' días'}</div></div>${stPill(d.st)}<b>${money(d.due)}</b></div>`).join('') : '<div class="muted small">Todo al día. 🎉</div>'}</section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Próximos a despegar</h3><p>Estudiantes con viaje programado</p></div><div class="r"><button class="btn sm" data-go="viajes">Calendario</button></div></div>${nextTrips.length ? nextTrips.map(e => { const d = diffDays(t, e.s.startDate); const cc = COUNTRIES[e.p.country] || COUNTRIES.Otro; return `<div class="mv" data-open="${e.s.id}" style="cursor:pointer"><div class="ic" style="background:rgba(255,122,26,.14);color:var(--or)">${PLANE}</div><div><b style="font-weight:600">${esc(e.s.student)}</b><div class="small muted">BOG → ${cc[0]} · ${esc(e.p.name || '')}</div></div><span class="small muted">${fdate(e.s.startDate)}</span><b>${d === 0 ? 'Hoy' : d + ' días'}</b></div>`; }).join('') : '<div class="muted small">No hay viajes programados.</div>'}</section>
-  <section class="panel c12 reveal"><div class="panel-h"><div><h3>Temporada de viajes · próximos 12 meses</h3><p>Salidas por mes según fecha de inicio. Entre más naranja, más estudiantes viajando.</p></div></div>${seasonHTML(live)}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Embudo del proceso</h3><p>Estudiantes que han llegado a cada etapa</p></div><div class="r"><button class="btn sm" data-go="clientes">Ver estudiantes</button></div></div><div class="funnel">${fun.map((f, i) => `<div class="fn"><span>${f.n}</span><div class="bar" data-w="${Math.max(6, f.v / fmx * 100).toFixed(1)}" style="--c1:${fc[i][0]};--c2:${fc[i][1]}"></div><b>${f.v}</b></div>`).join('')}</div><p class="small muted" style="margin:12px 0 0">Conversión asesoría → viaje: <b style="color:var(--ink)">${pct(fun[0].v ? fun[4].v / fun[0].v * 100 : 0)}</b></p></section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Salud financiera</h3><p>Indicadores clave del periodo</p></div></div><div class="gauges">${gauge(g1, 100, 'Cobro', 'Cobrado ÷ vendido', cc.ok)}${gauge(g2, 40, 'Margen bruto', 'Ganancia ÷ ventas', cc.or)}${gauge(g3, 100, 'Cartera al día', 'Saldo sin vencer', cc.sky)}</div></section>
+  <section class="panel c12 reveal"><div class="panel-h"><div><h3>Tablero de salidas</h3><p>Próximos estudiantes en despegar desde Bogotá</p></div><div class="r"><span class="live">En vivo</span><button class="btn sm" data-go="viajes">Calendario completo</button></div></div>${boardHTML(next.slice(0, 7))}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Cobros que requieren atención</h3><p>Cuotas vencidas y próximas a vencer</p></div><div class="r"><button class="btn sm" data-go="pagos">Ver cartera</button></div></div>${dues.length ? dues.map(d => `<div class="mv" data-open="${d.e.s.id}" style="cursor:pointer"><div class="ic" style="${d.st === 'Vencida' ? 'background:rgba(255,92,122,.14);color:var(--bad)' : 'background:rgba(255,194,75,.14);color:var(--warn)'}">${ic('clock')}</div><div><b style="font-weight:600">${esc(d.e.s.student)}</b><div class="small muted">Cuota ${d.i}/${d.n} · ${d.st === 'Vencida' ? 'venció hace ' + (-d.days) + ' días' : d.days === 0 ? 'vence hoy' : 'vence en ' + d.days + ' días'}</div></div>${stPill(d.st)}<b>${money(d.due)}</b></div>`).join('') : '<div class="muted small">Todo al día.</div>'}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Destinos más vendidos</h3><p>Ventas del periodo por país</p></div></div>${hbars(byCountry, compact, cc.or, cc.warn)}</section>
+  <section class="panel c12 reveal"><div class="panel-h"><div><h3>Temporada de viajes · próximos 12 meses</h3><p>Salidas por mes según fecha de inicio. Pasa el cursor para ver quién viaja.</p></div></div>${seasonHTML(live)}</section>
   <section class="panel c6 reveal"><div class="panel-h"><div><h3>Productos que más dejan</h3><p>Utilidad neta del periodo (después de comisión)</p></div></div>${hbars(topProd)}</section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Asesores del periodo</h3><p>Ventas generadas</p></div></div>${hbars(S.advisors.map(a => ({ name: a.name, value: sum(sold.filter(e => e.s.advisorId === a.id), e => e.c.total) })).filter(x => x.value).sort((a, b) => b.value - a.value), compact, '#9C8CFF', '#4FC3F7')}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Asesores del periodo</h3><p>Ventas generadas</p></div></div>${hbars(S.advisors.map(a => ({ name: a.name, value: sum(sold.filter(e => e.s.advisorId === a.id), e => e.c.total) })).filter(x => x.value).sort((a, b) => b.value - a.value), compact, cc.vio, cc.sky)}</section>
   </div>`;
 };
-function heroHTML(abroad, soon, porCobrar, utilidad) {
-  return `<section class="panel hero c12 reveal"><div class="hero-l">${sampleNote()}<h2>Hoy tienes <span>${abroad} estudiante${abroad === 1 ? '' : 's'}</span> viviendo su experiencia en el exterior.</h2><p>Todo Easy2Go en una sola cabina: ventas, abonos, giros a instituciones, comisiones y las temporadas de viaje de cada estudiante.</p>
+function heroHTML(abroad, soon, porCobrar, utilidad, nx, countries, cobMes) {
+  const d = new Date(); const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const nxc = nx ? (COUNTRIES[nx.p.country] || COUNTRIES.Otro) : null;
+  return `<section class="panel hero c12 reveal"><div class="hero-l"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="live">En vivo</span><span class="small muted">${dias[d.getDay()]} ${d.getDate()} de ${MESL[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</span></div>${sampleNote()}<h2>Hoy tienes <span>${abroad} estudiante${abroad === 1 ? '' : 's'}</span> viviendo su experiencia en el exterior.</h2><p>Todo Easy2Go en una sola cabina: ventas, abonos, giros a instituciones, comisiones y las temporadas de viaje de cada estudiante.</p>
   <div class="hero-stats"><div><b data-count="${soon}" data-fmt="int">0</b><small>Viajes en 90 días</small></div><div><b data-count="${porCobrar}" data-fmt="compact">0</b><small>Por cobrar</small></div><div><b data-count="${utilidad}" data-fmt="compact">0</b><small>Ganancia del periodo</small></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" data-act="new-sale">${ic('plus')}Registrar venta</button><button class="btn" data-act="new-pay-pick">${ic('coin')}Registrar abono</button></div></div>
-  <div class="hero-r"><canvas id="globe" aria-label="Globo con destinos de estudiantes"></canvas><div class="globe-legend" id="globeLegend"></div></div></section>`;
+  <div class="hero-r"><div class="stars"></div><div id="globe3d" aria-label="Globo terrestre con los destinos de los estudiantes"></div>
+  <div class="float-chip fc1"><div class="dot">${ic('globe')}</div><div><b data-count="${abroad}" data-fmt="int">0</b><small>en ${countries} país${countries === 1 ? '' : 'es'} ahora</small></div></div>
+  ${nx ? `<div class="float-chip fc2"><div class="dot">${PLANE}</div><div><small>Próximo despegue</small><b>${esc(nx.s.student.split(' ')[0])} · ${diffDays(TODAY(), nx.s.startDate)} días</b><small>BOG → ${nxc[0]} · ${esc(nx.p.city || nxc[1])}</small></div></div>` : ''}
+  <div class="float-chip fc3"><div class="dot" style="background:rgba(43,212,154,.15);color:var(--ok)">${ic('coin')}</div><div><b data-count="${cobMes}" data-fmt="compact">0</b><small>cobrado este mes</small></div></div>
+  <div class="globe-legend" id="globeLegend"></div></div></section>`;
 }
-function kpi(label, val, icon, rgb, foot, sp, i) { return `<section class="panel kpi c3 reveal" style="--tint:rgba(${rgb},.14);--tc:rgb(${rgb})"><div class="lab"><i>${ic(icon)}</i>${label}</div><div class="val" data-count="${val}">0</div><div class="foot">${foot}</div>${sp}</section>`; }
+function tickerHTML(E) {
+  const t = TODAY(); const items = [];
+  allMoves(E).filter(m => m.kind === 'in').slice(0, 8).forEach(m => items.push([C().ok, `<b>${esc(m.sale.student)}</b> abonó <b>${money(m.amount)}</b> · ${fdateS(m.date)}`]));
+  E.filter(e => e.s.startDate && e.s.startDate >= t && e.c.status !== 'Cancelado').sort((a, b) => a.s.startDate.localeCompare(b.s.startDate)).slice(0, 6).forEach(e => items.push([C().or, `<b>${esc(e.s.student)}</b> despega a ${esc(e.p.country || '')} en <b>${diffDays(t, e.s.startDate)} días</b>`]));
+  E.filter(e => e.c.status === 'En el exterior' && e.c.end).sort((a, b) => a.c.end.localeCompare(b.c.end)).slice(0, 4).forEach(e => items.push([C().vio, `<b>${esc(e.s.student)}</b> regresa el ${fdateS(e.c.end)}: oportunidad de extensión`]));
+  if (!items.length) return '';
+  const h = items.map(([c, x]) => `<span class="ticker-item"><i style="--c:${c}"></i>${x}</span>`).join('');
+  return `<div class="ticker reveal"><div class="ticker-track" style="--dur:${Math.max(30, items.length * 5)}s">${h}${h}</div></div>`;
+}
+function gauge(v, max, title, sub, col) {
+  const r = 70, L = Math.PI * r, p = Math.max(0, Math.min(1, v / max));
+  return `<div class="gauge" style="--gc:${col}"><svg viewBox="0 0 180 110"><path d="M20 95 A70 70 0 0 1 160 95" fill="none" stroke="rgba(${C().t},.12)" stroke-width="14" stroke-linecap="round"/><path class="arc" d="M20 95 A70 70 0 0 1 160 95" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" data-off="${L * (1 - p)}"/>${[0, .25, .5, .75, 1].map(k => { const a = Math.PI * (1 - k); return `<line x1="${90 + Math.cos(a) * 52}" y1="${95 - Math.sin(a) * 52}" x2="${90 + Math.cos(a) * 58}" y2="${95 - Math.sin(a) * 58}" stroke="${C().ink3}" stroke-width="1.5"/>`; }).join('')}<text x="90" y="88" text-anchor="middle" font-size="26" font-weight="700" fill="${C().ink}" font-family="Sora, Inter, sans-serif" data-count="${v}" data-fmt="pct">0</text></svg><h5>${title}</h5><p>${sub}</p></div>`;
+}
+function boardHTML(list) {
+  if (!list.length) return '<div class="muted small">No hay salidas programadas.</div>';
+  const st = e => { const d = diffDays(TODAY(), e.s.startDate); const s = e.c.status; if (s === 'Visa aprobada') return d <= 15 ? ['ABORDANDO', 'st-board'] : ['LISTO P/ VOLAR', 'st-ok']; if (s === 'Visa en trámite') return ['VISA EN TRÁMITE', 'st-wait']; if (s === 'Admisión') return ['EN ADMISIÓN', 'st-wait']; if (s === 'Inscrito') return ['INSCRITO', 'st-board']; return ['EN ASESORÍA', 'st-wait']; };
+  const up = x => String(x || '').toUpperCase();
+  return `<div class="board"><div class="board-h"><span>Fecha</span><span>Estudiante</span><span>Vuelo</span><span>Programa</span><span>Estado</span></div>${list.map(e => { const c = COUNTRIES[e.p.country] || COUNTRIES.Otro; const d = D(e.s.startDate); const [stx, scl] = st(e);
+    return `<div class="board-r" data-open="${e.s.id}"><div class="flap" data-text="${esc(d.getDate() + ' ' + up(MES[d.getMonth()]))}"></div><div class="flap w" data-text="${esc(up(e.s.student).split(' ').slice(0, 2).join(' ').slice(0, 16))}"></div><div class="flap" data-text="${esc('BOG ' + c[0])}"></div><div class="flap w" data-text="${esc(up(e.p.name).slice(0, 18))}"></div><div class="flap ${scl}" data-text="${esc(stx)}"></div></div>`; }).join('')}</div>`;
+}
+function flaps(root, only) {
+  const CH = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (only || $$('.flap', root)).forEach((f, fi) => { const txt = [...(f.dataset.text || '')]; f.innerHTML = txt.map(() => '<span></span>').join(''); const sp = [...f.children];
+    sp.forEach((s, i) => { if (reduce) { s.textContent = txt[i]; return; } let n = 4 + Math.floor(Math.random() * 5) + Math.floor(i / 2); const tick = () => { if (!s.isConnected) return; if (n-- <= 0) { s.textContent = txt[i]; s.classList.remove('go'); return; } s.textContent = CH[Math.floor(Math.random() * CH.length)]; s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); setTimeout(tick, 60); }; setTimeout(tick, (only ? 0 : fi * 22) + i * 8); }); });
+}
+function kpi(label, val, icon, rgb, foot, sp, i, sub) { return `<section class="panel kpi c3 reveal tilt" style="--tint:rgba(${rgb},.14);--tc:rgb(${rgb})"><span class="ring-b"></span><div class="lab"><i>${ic(icon)}</i>${label}</div><div class="val" data-count="${val}">0</div>${sub ? `<div class="foot" style="margin-bottom:4px">${sub}</div>` : ''}<div class="foot">${foot}</div>${sp}</section>`; }
 function seasonHTML(live) {
   const t = new Date(); const months = []; for (let i = 0; i < 12; i++) { const d = new Date(t.getFullYear(), t.getMonth() + i, 1); months.push(iso(d).slice(0, 7)); }
   const cnt = months.map(k => live.filter(e => mkey(e.s.startDate) === k)); const mx = Math.max(1, ...cnt.map(c => c.length));
   return `<div class="season">${months.map((k, i) => `<div class="m" style="--a:${(cnt[i].length / mx * .75).toFixed(2)}" data-tip="<b>${MESL[+k.slice(5) - 1]} ${k.slice(0, 4)}</b><br>${cnt[i].length} salida(s)${cnt[i].length ? '<br>' + cnt[i].slice(0, 6).map(e => esc(e.s.student)).join('<br>') : ''}"><b>${cnt[i].length}</b><small>${mlabel(k)}</small></div>`).join('')}</div>`;
 }
 AFTER.panel = el => {
-  const E = enrich(), r = range(); const live = E.filter(e => e.c.status !== 'Cancelado'); const keys = monthKeys(r, E); const mv = allMoves(E).filter(m => inR(m.date, r));
+  const E = enrich(), r = range(); const live = E.filter(e => e.c.status !== 'Cancelado'); const keys = monthKeys(r, E); const mv = allMoves(E).filter(m => inR(m.date, r)); const cc = C();
   const f = $('#flow', el); if (f) lineChart(f, { labels: keys.map(mlabel), series: [
-    { name: 'Vendido', color: '#4FC3F7', values: keys.map(k => sum(live.filter(e => mkey(e.s.saleDate) === k), e => e.c.total)) },
-    { name: 'Cobrado', color: '#2BD49A', values: keys.map(k => sum(mv.filter(m => m.kind === 'in' && mkey(m.date) === k), m => numRaw(m.amount))) },
-    { name: 'Gastos', color: '#FF5C7A', noArea: true, dash: true, values: keys.map(k => sum(mv.filter(m => m.kind === 'exp' && mkey(m.date) === k), m => numRaw(m.amount))) }] });
+    { name: 'Vendido', color: cc.sky, values: keys.map(k => sum(live.filter(e => mkey(e.s.saleDate) === k), e => e.c.total)) },
+    { name: 'Cobrado', color: cc.ok, values: keys.map(k => sum(mv.filter(m => m.kind === 'in' && mkey(m.date) === k), m => numRaw(m.amount))) },
+    { name: 'Gastos', color: cc.bad, noArea: true, dash: true, values: keys.map(k => sum(mv.filter(m => m.kind === 'exp' && mkey(m.date) === k), m => numRaw(m.amount))) }] });
   const t = TODAY(); const act = live.filter(e => e.s.startDate && (e.c.status === 'En el exterior' || e.s.startDate >= t));
-  const dests = Object.values(groupBy(act, e => e.p.country || 'Otro')).map(g => { const cc = COUNTRIES[g[0].p.country] || COUNTRIES.Otro; return { code: cc[0], lat: cc[2], lon: cc[3], n: g.length, country: g[0].p.country || 'Otro' }; });
-  const cv = $('#globe', el); if (cv) globe(cv, dests);
-  const lg = $('#globeLegend', el); if (lg) lg.innerHTML = dests.sort((a, b) => b.n - a.n).slice(0, 4).map(d => `<span><b>${d.n}</b> ${esc(d.country)}</span>`).join('') + (dests.length ? '<span class="small muted">Arrastra para girar</span>' : '');
+  const dests = Object.values(groupBy(act, e => e.p.country || 'Otro')).map(g => { const c = COUNTRIES[g[0].p.country] || COUNTRIES.Otro; return { code: c[0], city: c[1], lat: c[2], lon: c[3], n: g.length, country: g[0].p.country || 'Otro' }; });
+  const host = $('#globe3d', el); if (host) globe3d(host, dests);
+  const lg = $('#globeLegend', el); if (lg) lg.innerHTML = dests.slice().sort((a, b) => b.n - a.n).slice(0, 4).map(d => `<span><b>${d.n}</b> ${esc(d.country)}</span>`).join('') + (dests.length ? '<span class="small muted">Arrastra para girar el planeta</span>' : '');
+  requestAnimationFrame(() => setTimeout(() => $$('.gauge .arc', el).forEach(a => a.style.strokeDashoffset = a.dataset.off), 150));
+  flaps(el);
+  const rows = $$('.board-r', el); if (rows.length) timers.push(setInterval(() => { const rr = rows[Math.floor(Math.random() * rows.length)]; if (rr && rr.isConnected) flaps(rr, $$('.flap', rr)); }, 5200));
 };
+
+/* ================= globo 3D realista ================= */
+let G3 = null, globeLibP = null;
+const GLIB = ['https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js', 'https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js'];
+const GIMG = 'https://cdn.jsdelivr.net/npm/three-globe@2/example/img/';
+function loadGlobeLib() {
+  if (window.Globe) return Promise.resolve(true); if (globeLibP) return globeLibP;
+  globeLibP = new Promise(res => { let i = 0; const tryNext = () => { if (i >= GLIB.length) return res(false); const s = document.createElement('script'); s.src = GLIB[i++]; s.async = true; s.onload = () => res(!!window.Globe); s.onerror = () => { s.remove(); tryNext(); }; document.head.append(s); }; tryNext(); setTimeout(() => res(!!window.Globe), 15000); });
+  return globeLibP;
+}
+function destroyGlobe() { if (G3) { try { G3.pauseAnimation(); G3._destructor && G3._destructor(); } catch (e) {} G3 = null; } }
+const hexA = (h, a) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+function globe3d(host, dests) {
+  loadGlobeLib().then(ok => {
+    if (!host.isConnected) return;
+    if (!ok) { const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; host.append(cv); globe(cv, dests); return; }
+    destroyGlobe(); const cc = C(); const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let g; try { g = new window.Globe(host, { animateIn: true }); } catch (e) { g = window.Globe({ animateIn: true }); }
+    if (typeof g === 'function' && !host.querySelector('canvas')) g(host);
+    G3 = g;
+    const bog = { lat: BOG[0], lng: BOG[1], label: 'BOG · Bogotá', n: 0, home: true };
+    const pts = dests.map(d => ({ lat: d.lat, lng: d.lon, label: `${d.code} · ${d.n}`, n: d.n }));
+    const arcs = dests.flatMap((d, k) => Array.from({ length: Math.min(3, d.n) }, (_, j) => ({ sLat: BOG[0], sLng: BOG[1], eLat: d.lat, eLng: d.lon, gap: Math.random(), n: d.n, t: 2200 + k * 260 + j * 400 })));
+    g.width(host.clientWidth).height(host.clientHeight).backgroundColor('rgba(0,0,0,0)')
+      .globeImageUrl(GIMG + 'earth-blue-marble.jpg').bumpImageUrl(GIMG + 'earth-topology.png')
+      .showAtmosphere(true).atmosphereColor(cc.atmo).atmosphereAltitude(0.24)
+      .arcsData(arcs).arcStartLat('sLat').arcStartLng('sLng').arcEndLat('eLat').arcEndLng('eLng')
+      .arcColor(() => [hexA(cc.sky, .9), hexA(cc.or, .95)]).arcStroke(d => 0.35 + Math.min(1, d.n * 0.08)).arcAltitudeAutoScale(0.42)
+      .arcDashLength(0.5).arcDashGap(0.18).arcDashInitialGap(d => d.gap).arcDashAnimateTime(d => d.t)
+      .pointsData(pts).pointColor(() => cc.or).pointAltitude(d => 0.01 + d.n * 0.012).pointRadius(0.5).pointsMerge(false)
+      .ringsData([bog, ...pts]).ringColor(d => tt => hexA(d.home ? cc.sky : cc.or, Math.max(0, 1 - tt))).ringMaxRadius(d => d.home ? 6 : 3 + d.n * 0.5).ringPropagationSpeed(2.4).ringRepeatPeriod(d => d.home ? 900 : 1500)
+      .labelsData([bog, ...pts]).labelText('label').labelSize(d => d.home ? 1.3 : 1.05).labelDotRadius(d => d.home ? 0.55 : 0.4).labelColor(d => d.home ? cc.sky : 'rgba(255,255,255,0.92)').labelResolution(3).labelAltitude(0.012);
+    const ctl = g.controls(); ctl.autoRotate = !reduce; ctl.autoRotateSpeed = 0.55; ctl.enableZoom = false; ctl.enableDamping = true;
+    g.pointOfView({ lat: 30, lng: -110, altitude: 3.4 }, 0);
+    setTimeout(() => { if (G3 === g) g.pointOfView({ lat: 18, lng: -48, altitude: 2.05 }, reduce ? 0 : 2600); }, 300);
+    const ro = new ResizeObserver(() => { if (G3 === g && host.clientWidth) g.width(host.clientWidth).height(host.clientHeight); }); ro.observe(host); observers.push(ro);
+  });
+}
+
+/* ================= temas ================= */
+const THEMES = [
+  { id: 'medianoche', name: 'Medianoche', c: ['#070F22', '#13234A', '#FF7A1A', '#4FC3F7', '#2BD49A'] },
+  { id: 'aurora', name: 'Aurora boreal', c: ['#03141A', '#0C3840', '#14E3B4', '#5AC8FA', '#A3E635'] },
+  { id: 'atardecer', name: 'Atardecer', c: ['#150A13', '#311828', '#FF6B4A', '#FFC857', '#C792FF'] },
+  { id: 'grafito', name: 'Grafito', c: ['#0A0B0D', '#1C1F24', '#C6F432', '#38BDF8', '#A78BFA'] },
+  { id: 'claro', name: 'Claro ejecutivo', c: ['#EEF2F8', '#FFFFFF', '#FF6A00', '#0EA5E9', '#2563EB'] }
+];
+const curTheme = () => document.documentElement.dataset.theme || 'medianoche';
+function themePop() {
+  let p = $('#themePop'); if (p) { p.classList.toggle('on'); return; }
+  p = document.createElement('div'); p.id = 'themePop'; p.className = 'theme-pop';
+  p.innerHTML = `<h4>Estilo de la plataforma</h4><p>Elige la paleta que más te guste. Se guarda en este navegador.</p><div class="swatches">${THEMES.map(t => `<button class="sw ${curTheme() === t.id ? 'on' : ''}" data-theme-id="${t.id}"><div class="pv" style="background:linear-gradient(135deg,${t.c[0]},${t.c[1]})">${t.c.slice(2).map((c, i) => `<i style="background:${c};height:${[60, 85, 45][i]}%"></i>`).join('')}</div><span class="nm">${t.name}</span></button>`).join('')}</div>`;
+  document.body.append(p); requestAnimationFrame(() => p.classList.add('on'));
+}
+function setTheme(id, x, y) {
+  const apply = () => { if (id === 'medianoche') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = id; try { localStorage.setItem('e2g:theme', id); } catch (e) {} CC = null; $$('#themePop .sw').forEach(b => b.classList.toggle('on', b.dataset.themeId === id)); const m = $('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); render(); };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+  const vt = document.startViewTransition(apply);
+  vt.ready.then(() => { const rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${rad}px at ${x}px ${y}px)`] }, { duration: 750, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(() => {});
+}
 
 /* ---- ESTUDIANTES ---- */
 R.clientes = () => {
@@ -564,7 +680,7 @@ R.productos = () => {
   if (ui.prTab === 'inst') return tabs + (S.institutions.length ? `<div class="tbl-wrap reveal"><table><thead><tr><th>Institución</th><th>Tipo</th><th>País</th><th class="n">% comisión habitual</th><th class="n">Productos</th><th class="n">Estudiantes</th><th class="n">Ventas</th><th class="n">Por girar</th></tr></thead><tbody>${S.institutions.map(i => { const ps = S.products.filter(p => p.institutionId === i.id); const es = E.filter(e => e.inst.id === i.id); return `<tr class="click" data-act="edit-inst" data-id="${i.id}"><td><div class="who">${av(i.name)}<div><b>${esc(i.name)}</b><small>${esc(i.contact || '')} ${esc(i.email || '')}</small></div></div></td><td>${esc(i.type || '')}</td><td>${esc(i.country || '')}${i.city ? ', ' + esc(i.city) : ''}</td><td class="n">${pct(numRaw(i.pct), 1)}</td><td class="n">${ps.length}</td><td class="n">${es.length}</td><td class="n">${money(sum(es, e => e.c.total))}</td><td class="n">${money(sum(es, e => e.c.instDue))}</td></tr>`; }).join('')}</tbody></table></div>` : emptyBlock('Sin instituciones', 'Agrega las escuelas y universidades con las que trabajas como intermediario.', 'new-inst', 'Nueva institución'));
   if (!S.products.length) return tabs + emptyBlock('Sin productos', 'Crea cada programa que vendes: curso de idiomas, licenciatura, maestría… con su precio y el porcentaje que te deja.', 'new-product', 'Crear producto');
   return tabs + CATS.filter(c => S.products.some(p => p.category === c.id)).map(c => `<h3 style="font:600 15px var(--fd);margin:22px 0 12px;display:flex;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:3px;background:${c.color}"></span>${c.name}</h3><div class="cards3">${S.products.filter(p => p.category === c.id).map(p => { const es = E.filter(e => e.s.productId === p.id); const inst = byId(S.institutions, p.institutionId); const cop = numRaw(p.price) * rate(p.currency);
-    return `<article class="panel pcard reveal" data-act="edit-product" data-id="${p.id}"><div style="display:flex;align-items:center;gap:8px"><span class="pill" style="--pc:${hexRgb(c.color)}">${esc((COUNTRIES[p.country] || COUNTRIES.Otro)[0])} · ${esc(p.country || '')}</span><span class="small muted" style="margin-left:auto">${p.weeks ? p.weeks + ' sem' : ''}</span></div><h4>${esc(p.name)}</h4><div class="small muted">${esc(inst?.name || 'Sin institución')}${p.city ? ' · ' + esc(p.city) : ''}</div>
+    return `<article class="panel pcard reveal tilt" data-act="edit-product" data-id="${p.id}"><div style="display:flex;align-items:center;gap:8px"><span class="pill" style="--pc:${hexRgb(c.color)}">${esc((COUNTRIES[p.country] || COUNTRIES.Otro)[0])} · ${esc(p.country || '')}</span><span class="small muted" style="margin-left:auto">${p.weeks ? p.weeks + ' sem' : ''}</span></div><h4>${esc(p.name)}</h4><div class="small muted">${esc(inst?.name || 'Sin institución')}${p.city ? ' · ' + esc(p.city) : ''}</div>
     <div class="margin-meter" data-tip="Te deja ${pct(numRaw(p.margin), 1)} de cada venta"><i style="width:${Math.min(100, numRaw(p.margin) * 2)}%"></i></div>
     <div class="meta"><div>Precio<b>${p.currency !== 'COP' ? esc(p.currency) + ' ' + NF.format(numRaw(p.price)) : compact(cop)}</b></div><div>Ganancia<b>${pct(numRaw(p.margin), 1)} · ${compact(cop * numRaw(p.margin) / 100)}</b></div><div>Vendidos<b>${es.length} · ${compact(sum(es, e => e.c.net))}</b></div></div></article>`; }).join('')}</div>`).join('');
 };
@@ -611,10 +727,10 @@ R.asesores = () => {
   const head = `<div class="toolbar"><span class="muted small">Ventas y comisiones del periodo seleccionado arriba. Las comisiones se causan a medida que el estudiante paga.</span><div style="margin-left:auto"><button class="btn pri" data-act="new-adv">${ic('plus')}Nuevo asesor</button></div></div>`;
   if (!S.advisors.length) return head + emptyBlock('Sin asesores', 'Agrega a tu equipo comercial con su porcentaje de comisión.', 'new-adv', 'Nuevo asesor');
   const stats = S.advisors.map(a => { const all = E.filter(e => e.s.advisorId === a.id), per = all.filter(e => inR(e.s.saleDate, r)); return { a, n: per.length, ventas: sum(per, e => e.c.total), util: sum(per, e => e.c.profit), com: sum(per, e => e.c.commission), earned: sum(all, e => e.c.comEarned), paid: sum(all, e => e.c.comPaid), due: sum(all, e => e.c.comDue) }; }).sort((x, y) => y.ventas - x.ventas);
-  return head + `<div class="cards3">${stats.map((x, i) => `<article class="panel pcard reveal" data-act="edit-adv" data-id="${x.a.id}"><div class="who">${av(x.a.name, 48)}<div><b style="font:600 16px var(--fd)">${esc(x.a.name)}</b><small>${pct(numRaw(x.a.pct), 1)} sobre ${x.a.basis === 'venta' ? 'la venta' : 'la utilidad'}${x.a.active === 'no' ? ' · inactivo' : ''}</small></div>${i === 0 && x.ventas ? `<span class="pill" style="--pc:255,194,75;margin-left:auto">Top</span>` : ''}</div>
+  return head + `<div class="cards3">${stats.map((x, i) => `<article class="panel pcard reveal tilt" data-act="edit-adv" data-id="${x.a.id}"><div class="who">${av(x.a.name, 48)}<div><b style="font:600 16px var(--fd)">${esc(x.a.name)}</b><small>${pct(numRaw(x.a.pct), 1)} sobre ${x.a.basis === 'venta' ? 'la venta' : 'la utilidad'}${x.a.active === 'no' ? ' · inactivo' : ''}</small></div>${i === 0 && x.ventas ? `<span class="pill" style="--pc:255,194,75;margin-left:auto">Top</span>` : ''}</div>
     <div class="meta"><div>Ventas<b>${x.n} · ${compact(x.ventas)}</b></div><div>Utilidad generada<b>${compact(x.util)}</b></div><div>Comisión periodo<b>${compact(x.com)}</b></div></div>
     <div class="meta" style="border-top:0;margin-top:0;padding-top:4px"><div>Causado total<b>${compact(x.earned)}</b></div><div>Pagado<b>${compact(x.paid)}</b></div><div>Por pagar<b style="color:${x.due > 1 ? 'var(--warn)' : 'var(--ok)'}">${compact(x.due)}</b></div></div></article>`).join('')}</div>
-    <section class="panel reveal" style="margin-top:18px"><div class="panel-h"><div><h3>Ranking de ventas del periodo</h3></div></div>${hbars(stats.map(x => ({ name: x.a.name, value: x.ventas })), compact, '#9C8CFF', '#4FC3F7')}</section>`;
+    <section class="panel reveal" style="margin-top:18px"><div class="panel-h"><div><h3>Ranking de ventas del periodo</h3></div></div>${hbars(stats.map(x => ({ name: x.a.name, value: x.ventas })), compact, C().vio, C().sky)}</section>`;
 };
 function advForm(id) {
   const a = id ? byId(S.advisors, id) : { basis: 'utilidad', active: 'si' };
@@ -638,7 +754,7 @@ R.gastos = () => {
     <section class="panel c8 reveal"><div class="panel-h"><div><h3>Gastos por mes</h3></div></div><div class="fig" id="expChart" style="min-height:300px"></div></section>
     <div class="c12 tbl-wrap reveal"><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th class="n">Valor</th><th></th></tr></thead><tbody>${list.map(x => `<tr class="click" data-act="edit-exp" data-id="${x.id}"><td style="white-space:nowrap">${fdate(x.date)}</td><td><span class="pill" style="--pc:${hexRgb(EXP_COL[Math.max(0, EXP_CATS.indexOf(x.category))])}">${esc(x.category)}</span></td><td>${esc(x.desc)}</td><td class="n"><b>${money(x.amount)}</b></td><td class="n muted">${ic('edit')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sin gastos en este periodo.</td></tr>'}</tbody></table></div></div>`;
 };
-AFTER.gastos = el => { const f = $('#expChart', el); if (!f) return; const keys = monthKeys(range(), enrich()); lineChart(f, { type: 'bar', labels: keys.map(mlabel), series: [{ name: 'Gastos', color: '#FF7A1A', values: keys.map(k => sum(S.expenses.filter(x => mkey(x.date) === k), x => numRaw(x.amount))) }] }); };
+AFTER.gastos = el => { const f = $('#expChart', el); if (!f) return; const keys = monthKeys(range(), enrich()); lineChart(f, { type: 'bar', labels: keys.map(mlabel), series: [{ name: 'Gastos', color: C().or, values: keys.map(k => sum(S.expenses.filter(x => mkey(x.date) === k), x => numRaw(x.amount))) }] }); };
 function expForm(id) {
   const x = id ? byId(S.expenses, id) : { date: TODAY(), category: EXP_CATS[0] };
   modal(`<h3>${id ? 'Editar gasto' : 'Nuevo gasto'}</h3><form id="fExp" class="form" style="margin-top:14px">
@@ -680,9 +796,9 @@ R.informes = () => {
   <section class="panel c12 reveal"><div class="panel-h"><div><h3>Hallazgos automáticos</h3><p>Lo que dicen los números para la reunión</p></div></div><div class="cards3">${insights.map(([i, t, d]) => `<div class="mv" style="grid-template-columns:34px minmax(0,1fr);align-items:start;margin:0"><div class="ic" style="background:rgba(255,122,26,.14);color:var(--or)">${ic(i)}</div><div><div class="small muted">${t}</div><div>${d}</div></div></div>`).join('')}</div></section>
   <section class="panel c12 reveal"><div class="panel-h"><div><h3>Rentabilidad por tipo de programa</h3><p>Días en pagar = de la venta al último abono · Anticipación = de la venta al viaje</p></div></div>${tbl(byCat, 'Programa')}</section>
   <section class="panel c6 reveal"><div class="panel-h"><div><h3>Utilidad neta por producto</h3></div></div>${hbars(byProd.slice(0, 10).map(x => ({ name: x.name, value: Math.max(0, x.net), c1: x.color })))}</section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Ventas por país destino</h3></div></div>${hbars(byCountry.map(x => ({ name: x.name, value: x.ventas })).sort((a, b) => b.value - a.value), compact, '#FF7A1A', '#FFC24B')}</section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>¿De dónde llegan los clientes?</h3><p>Ventas por canal</p></div></div><div class="donut-wrap">${donut(bySrc.map((x, i) => ({ name: x.name, value: x.ventas, color: ['#FF7A1A', '#4FC3F7', '#2BD49A', '#9C8CFF', '#FFC24B', '#FF5C7A', '#A9B6D6', '#2F6BFF', '#7183AD'][i % 9] })), { label: 'Canales' })}<div class="dl">${bySrc.map((x, i) => `<div><i style="--c:${['#FF7A1A', '#4FC3F7', '#2BD49A', '#9C8CFF', '#FFC24B', '#FF5C7A', '#A9B6D6', '#2F6BFF', '#7183AD'][i % 9]}"></i><span>${esc(x.name)} · ${x.n}</span><b>${compact(x.ventas)}</b></div>`).join('')}</div></div></section>
-  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Gastos por categoría</h3></div></div>${hbars(expCat.filter(x => x.v).map(x => ({ name: x.name, value: x.v })), compact, '#FF5C7A', '#FF7A1A')}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Ventas por país destino</h3></div></div>${hbars(byCountry.map(x => ({ name: x.name, value: x.ventas })).sort((a, b) => b.value - a.value), compact, C().or, C().warn)}</section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>¿De dónde llegan los clientes?</h3><p>Ventas por canal</p></div></div><div class="donut-wrap">${donut(bySrc.map((x, i) => ({ name: x.name, value: x.ventas, color: [C().or, C().sky, C().ok, C().vio, C().warn, C().bad, C().ink2, C().blue, C().ink3][i % 9] })), { label: 'Canales' })}<div class="dl">${bySrc.map((x, i) => `<div><i style="--c:${[C().or, C().sky, C().ok, C().vio, C().warn, C().bad, C().ink2, C().blue, C().ink3][i % 9]}"></i><span>${esc(x.name)} · ${x.n}</span><b>${compact(x.ventas)}</b></div>`).join('')}</div></div></section>
+  <section class="panel c6 reveal"><div class="panel-h"><div><h3>Gastos por categoría</h3></div></div>${hbars(expCat.filter(x => x.v).map(x => ({ name: x.name, value: x.v })), compact, C().bad, C().or)}</section>
   <section class="panel c12 reveal"><div class="panel-h"><div><h3>Por asesor</h3></div></div>${tbl(byAdv, 'Asesor')}</section>
   <section class="panel c12 reveal"><div class="panel-h"><div><h3>Por institución aliada</h3></div></div>${tbl(byInst, 'Institución')}</section>
   </div>`;
@@ -690,12 +806,12 @@ R.informes = () => {
 AFTER.informes = el => {
   const f = $('#pnl', el); if (!f) return; const E = enrich().filter(e => e.c.status !== 'Cancelado'); const r = range(); const sold = E.filter(e => inR(e.s.saleDate, r));
   const ventas = sum(sold, e => e.c.total), inst = sum(sold, e => e.c.cost), gan = sum(sold, e => e.c.profit), com = sum(sold, e => e.c.commission), gas = sum(S.expenses.filter(x => inR(x.date, r)), x => numRaw(x.amount)), neta = gan - com - gas;
-  const steps = [['Vendido', ventas, '#4FC3F7', 0], ['Para instituciones', -inst, '#7183AD', ventas], ['Ganancia Easy2Go', gan, '#FF7A1A', 0], ['Comisiones asesores', -com, '#9C8CFF', gan], ['Gastos operativos', -gas, '#FF5C7A', gan - com], ['Utilidad neta', neta, neta >= 0 ? '#2BD49A' : '#FF5C7A', 0]];
+  const steps = [['Vendido', ventas, C().sky, 0], ['Para instituciones', -inst, C().ink3, ventas], ['Ganancia Easy2Go', gan, C().or, 0], ['Comisiones asesores', -com, C().vio, gan], ['Gastos operativos', -gas, C().bad, gan - com], ['Utilidad neta', neta, neta >= 0 ? C().ok : C().bad, 0]];
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); f.append(svg);
   const draw = () => { const W = f.clientWidth, H = f.clientHeight; if (!W) return; const T = 26, B = 40, ih = H - T - B; const mx = niceMax(Math.max(1, ventas)); const n = steps.length, bw = Math.min(110, W / n * .62); const y = v => T + ih - ih * Math.max(0, v) / mx;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = steps.map(([lab, v, col, base], i) => { const cx = W * (i + .5) / n; const top = v >= 0 ? base + v : base, bot = v >= 0 ? base : base + v; const y1 = y(top), y2 = y(bot);
-      return `<rect x="${cx - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(2, y2 - y1)}" rx="8" fill="${col}" style="transform-box:fill-box;transform-origin:bottom;animation:grow2 .9s cubic-bezier(.2,.8,.2,1) ${i * 110}ms both" data-tip="<b>${esc(lab)}</b><br>${esc(money(v))}"/>${i < n - 1 ? `<line x1="${cx + bw / 2}" x2="${W * (i + 1.5) / n - bw / 2}" y1="${y(v >= 0 ? base + v : base + v)}" y2="${y(v >= 0 ? base + v : base + v)}" stroke="rgba(148,178,255,.3)" stroke-dasharray="3 3"/>` : ''}<text x="${cx}" y="${y1 - 8}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#EAF0FF" font-family="Sora, Inter, sans-serif">${esc(compact(v))}</text><text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="${W < 600 ? 10 : 12}" fill="#A9B6D6">${esc(W < 600 ? lab.split(' ')[0] : lab)}</text>`; }).join(''); };
+      return `<rect x="${cx - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(2, y2 - y1)}" rx="8" fill="${col}" style="transform-box:fill-box;transform-origin:bottom;animation:grow2 .9s cubic-bezier(.2,.8,.2,1) ${i * 110}ms both" data-tip="<b>${esc(lab)}</b><br>${esc(money(v))}"/>${i < n - 1 ? `<line x1="${cx + bw / 2}" x2="${W * (i + 1.5) / n - bw / 2}" y1="${y(v >= 0 ? base + v : base + v)}" y2="${y(v >= 0 ? base + v : base + v)}" stroke="rgba(${C().t},.3)" stroke-dasharray="3 3"/>` : ''}<text x="${cx}" y="${y1 - 8}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${C().ink}" font-family="Sora, Inter, sans-serif">${esc(compact(v))}</text><text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="${W < 600 ? 10 : 12}" fill="${C().ink2}">${esc(W < 600 ? lab.split(' ')[0] : lab)}</text>`; }).join(''); };
   const ro = new ResizeObserver(draw); ro.observe(f); observers.push(ro);
 };
 
@@ -826,10 +942,18 @@ document.addEventListener('change', e => {
 let qT; document.addEventListener('input', e => { if (e.target.id === 'cQ') { clearTimeout(qT); const pos = e.target.selectionStart; qT = setTimeout(() => { ui.cQ = e.target.value; render(); const i = $('#cQ'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, 220); } });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); }
-  if (e.key === 'Escape') { if (!closeModalOnly()) closeLayer(); }
+  if (e.key === 'Escape') { $('#themePop')?.classList.remove('on'); if (!closeModalOnly()) closeLayer(); }
   if (e.key === 'Enter' && e.target.closest?.('#fMv,#fInst,#fAdv,#fExp') && e.target.tagName === 'INPUT') { e.preventDefault(); $('.modal .btn.pri')?.click(); }
 });
 $('#searchBtn').onclick = palette; $('#newBtn').onclick = () => saleForm(); $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+let tiltEl = null;
+document.addEventListener('pointermove', e => {
+  const p = e.target.closest?.('.panel'); if (p) { const r = p.getBoundingClientRect(); p.style.setProperty('--mx', (e.clientX - r.left) + 'px'); p.style.setProperty('--my', (e.clientY - r.top) + 'px'); }
+  const t = e.target.closest?.('.tilt'); if (tiltEl && tiltEl !== t) { tiltEl.style.transform = ''; tiltEl = null; }
+  if (t && !t.classList.contains('reveal') && e.pointerType === 'mouse' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const r = t.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; t.style.transform = `perspective(800px) rotateX(${(-y * 9).toFixed(2)}deg) rotateY(${(x * 11).toFixed(2)}deg) translateY(-4px)`; tiltEl = t; }
+});
+document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.style.transform = ''; tiltEl = null; } });
+document.addEventListener('click', e => { const sw = e.target.closest('[data-theme-id]'); if (sw) { setTheme(sw.dataset.themeId, e.clientX, e.clientY); return; } if (e.target.closest('#themeBtn')) { themePop(); return; } const tp = $('#themePop'); if (tp && tp.classList.contains('on') && !e.target.closest('#themePop')) tp.classList.remove('on'); }, true);
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== current) go(h); });
 
 /* ================= datos de ejemplo ================= */
