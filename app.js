@@ -456,7 +456,7 @@ function globe3d(host, dests) {
     let g; try { g = new window.Globe(host, { animateIn: true }); } catch (e) { g = window.Globe({ animateIn: true }); }
     if (typeof g === 'function' && !host.querySelector('canvas')) g(host);
     G3 = g;
-    const bog = { lat: BOG[0], lng: BOG[1], label: 'BOG · Bogotá', n: 0, home: true };
+    const bog = { lat: BOG[0], lng: BOG[1], label: 'BOG', n: 0, home: true };
     const pts = dests.map(d => ({ lat: d.lat, lng: d.lon, label: `${d.code} · ${d.n}`, n: d.n }));
     const arcs = dests.flatMap((d, k) => Array.from({ length: Math.min(3, d.n) }, (_, j) => ({ sLat: BOG[0], sLng: BOG[1], eLat: d.lat, eLng: d.lon, gap: Math.random(), n: d.n, t: 2200 + k * 260 + j * 400 })));
     g.width(host.clientWidth).height(host.clientHeight).backgroundColor('rgba(0,0,0,0)')
